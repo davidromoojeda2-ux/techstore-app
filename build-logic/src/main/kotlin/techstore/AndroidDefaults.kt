@@ -1,0 +1,26 @@
+package techstore
+
+import com.android.build.api.dsl.CommonExtension
+import org.gradle.api.JavaVersion
+import org.gradle.api.Project
+import org.gradle.api.artifacts.VersionCatalog
+import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.gradle.kotlin.dsl.getByType
+
+internal val Project.catalog: VersionCatalog
+    get() = extensions.getByType<VersionCatalogsExtension>().named("libs")
+
+internal fun VersionCatalog.int(name: String): Int = findVersion(name).get().requiredVersion.toInt()
+
+/** Lo común a la app y a las librerías de Android. */
+internal fun CommonExtension.techstoreDefaults(project: Project) {
+    compileSdk = project.catalog.int("compileSdk")
+    defaultConfig.minSdk = project.catalog.int("minSdk")
+    defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+    compileOptions.targetCompatibility = JavaVersion.VERSION_17
+    testOptions.unitTests.all { it.useJUnitPlatform() }
+    lint.warningsAsErrors = true
+    // Las versiones se suben a propósito, no porque salga una nueva
+    lint.disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+}
