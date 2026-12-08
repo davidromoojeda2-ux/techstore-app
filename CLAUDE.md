@@ -10,8 +10,11 @@ mobile/
 ├── contrato/             copia de mobile-api.yaml y sync-api.yaml de la base; nunca se edita a mano
 ├── app/                  arranque, navegación e inyección (Hilt)
 ├── core/
+│   ├── domain/           Kotlin puro: montos, IGV, reparto, garantías, validadores, casos de uso e interfaces de repositorio
 │   ├── designsystem/     tema Material 3 con tokens v2 y componentes compartidos
-│   ├── data/             Room + SQLCipher, DataStore, cliente generado desde contrato/
+│   ├── data/             implementa los repositorios; DataStore
+│   ├── network/          cliente generado desde contrato/
+│   ├── database/         Room + SQLCipher
 │   ├── sync/             cola de operaciones, WorkManager, idempotencia y conflictos
 │   ├── security/         AppAuth, Android Keystore, PIN
 │   └── voice/            reconocimiento y parser de comandos de voz
@@ -20,6 +23,7 @@ mobile/
 ```
 
 ## Reglas
+- Capas (`docs/02` §8): cada feature usa solo `:core:domain` y `:core:designsystem` (`:feature:pos` también `:core:voice`), nunca otra feature ni `:core:data`, `:core:network` o `:core:database`. `:core:domain` no depende de Android. `:app` une todo con Hilt y el plugin de convención hace fallar el build si se rompe.
 - Offline-first: la UI lee de Room; toda escritura de negocio es una operación sincronizable con `idempotencyKey`; los conflictos se muestran al supervisor (`docs/02` §4).
 - Las features no definen colores ni estilos: usan `:core:designsystem`, cuyos componentes tienen Compose Preview y prueba de UI.
 - Cada venta exige la autenticación de cada vendedor atribuido. El PIN se verifica contra un hash Argon2id, sin eco, nunca se dicta por voz, nunca se guarda en claro ni va a los logs.
