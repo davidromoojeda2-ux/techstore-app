@@ -1,0 +1,32 @@
+# Se suma a la configuración por defecto de detekt (RNF-24, docs/02 §11.1)
+config:
+  # Reglas propias, en tools/detekt-rules
+  excludes: ["techstore"]
+
+complexity:
+  CyclomaticComplexMethod:
+    active: true
+    allowedComplexity: 10
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+    excludes: ['**/test*/**', '**/androidTest*/**']
+
+style:
+  # Los colores viven solo en el tema de :core:designsystem
+  ForbiddenImport:
+    active: true
+    excludes: ['**/core/designsystem/theme/**']
+    forbiddenImports:
+      - value: 'androidx.compose.ui.graphics.Color'
+        reason: 'Usa los colores del tema de :core:designsystem'
+      - value: 'androidx.compose.ui.res.colorResource'
+        reason: 'Usa los colores del tema de :core:designsystem'
+      - value: 'android.graphics.Color'
+        reason: 'Usa los colores del tema de :core:designsystem'
+
+techstore:
+  HardcodedText:
+    active: true
+    excludes: ['**/test*/**', '**/androidTest*/**']

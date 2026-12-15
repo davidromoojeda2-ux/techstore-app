@@ -18,9 +18,14 @@ mobile/
 │   ├── sync/             cola de operaciones, WorkManager, idempotencia y conflictos
 │   ├── security/         AppAuth, Android Keystore, PIN
 │   └── voice/            reconocimiento y parser de comandos de voz
-└── feature/
-    ├── pos/  inventory/  warranty/  forecast/  commissions/
+├── feature/
+│   ├── session/          ingreso e Inicio (H1)
+│   └── pos/  inventory/  warranty/  forecast/  commissions/
+├── build-logic/          plugins de convención y límites entre módulos
+└── tools/detekt-rules/   regla que prohíbe textos escritos en el componente
 ```
+
+Cada módulo se crea cuando tiene contenido.
 
 ## Reglas
 - Capas (`docs/02` §8): cada feature usa solo `:core:domain` y `:core:designsystem` (`:feature:pos` también `:core:voice`), nunca otra feature ni `:core:data`, `:core:network` o `:core:database`. `:core:domain` no depende de Android. `:app` une todo con Hilt y el plugin de convención hace fallar el build si se rompe.
