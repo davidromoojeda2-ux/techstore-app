@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- El ícono adaptativo va en mipmap-anydpi-v26: en mipmap-anydpi (lo que pide lint con minSdk 29)
+         el plugin de Android no lo empaqueta y la compilación no encuentra @mipmap/ic_launcher. -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+</lint>
