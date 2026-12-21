@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colores del ícono de la app, de docs/04 2.6 («Marca»). La interfaz toma los suyos del tema de :core:designsystem. -->
+<resources>
+    <color name="marca_grafito">#FF4A4A4C</color>
+    <color name="marca_grafito_profundo">#FF2E2E30</color>
+    <color name="marca_amarillo">#FFF4C711</color>
+</resources>

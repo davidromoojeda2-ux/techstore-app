@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícono de la marca Tech Solutions (docs/04, «Marca»): el celular con su canto sobre el amarillo de la marca.
+     Misma figura que prototipos-v2/compartido/marca/icono-app.svg, en el área segura del ícono adaptativo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.34"
+        android:scaleY="0.34"
+        android:translateX="20"
+        android:translateY="20">
+        <group
+            android:translateX="-7"
+            android:translateY="-4">
+            <!-- Canto -->
+            <path android:fillColor="@color/marca_grafito" android:pathData="M92,20 H136 A22,22 0 0 1 158,42 V174 A22,22 0 0 1 136,196 H92 A22,22 0 0 1 70,174 V42 A22,22 0 0 1 92,20 Z" />
+            <!-- Hueco entre el canto y el frente, del color del fondo -->
+            <path android:fillColor="@color/marca_amarillo" android:pathData="M78,8 H122 A26,26 0 0 1 148,34 V166 A26,26 0 0 1 122,192 H78 A26,26 0 0 1 52,166 V34 A26,26 0 0 1 78,8 Z" />
+            <!-- Frente y pantalla apagada -->
+            <path android:fillColor="@color/marca_grafito" android:pathData="M78,12 H122 A22,22 0 0 1 144,34 V166 A22,22 0 0 1 122,188 H78 A22,22 0 0 1 56,166 V34 A22,22 0 0 1 78,12 Z" />
+            <path android:fillColor="@color/marca_grafito_profundo" android:pathData="M78,21 H122 A13,13 0 0 1 135,34 V166 A13,13 0 0 1 122,179 H78 A13,13 0 0 1 65,166 V34 A13,13 0 0 1 78,21 Z" />
+            <!-- Cámara y barra de inicio -->
+            <path android:fillColor="@color/marca_amarillo" android:pathData="M93.5,29 H106.5 A3.5,3.5 0 0 1 110,32.5 V32.5 A3.5,3.5 0 0 1 106.5,36 H93.5 A3.5,3.5 0 0 1 90,32.5 V32.5 A3.5,3.5 0 0 1 93.5,29 Z" />
+            <path android:fillColor="@color/marca_amarillo" android:pathData="M87,166 H113 A3,3 0 0 1 116,169 V169 A3,3 0 0 1 113,172 H87 A3,3 0 0 1 84,169 V169 A3,3 0 0 1 87,166 Z" />
+        </group>
+    </group>
+</vector>
