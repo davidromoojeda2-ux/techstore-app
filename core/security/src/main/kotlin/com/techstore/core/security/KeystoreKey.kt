@@ -6,7 +6,7 @@ import java.security.KeyStore
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
-/** Clave que cifra la sesión. */
+/** Clave que cifra lo que la app guarda de la sesión. */
 interface SessionKey {
     fun get(): SecretKey
 
