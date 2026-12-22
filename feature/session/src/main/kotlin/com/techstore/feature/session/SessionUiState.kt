@@ -45,6 +45,9 @@ data class Stale(
 sealed interface Problem {
     data object Offline : Problem
 
+    /** El servidor tarda en responder. */
+    data object Slow : Problem
+
     /** Hay conexión, pero el servidor no responde. */
     data object Unreachable : Problem
 

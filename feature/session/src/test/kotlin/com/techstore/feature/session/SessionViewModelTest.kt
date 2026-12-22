@@ -8,6 +8,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -205,6 +206,31 @@ class SessionViewModelTest {
             val viewModel = server.viewModel()
             advanceUntilIdle()
             assertEquals(SessionUiState.Home(HomeContent.Missing(Problem.Offline)), viewModel.state.value)
+        }
+
+    @Test
+    fun `sin una conexión reconocida, si el servidor responde los datos están al día`() =
+        runTest {
+            val server = FakeServer(SessionState.SignedIn, SavedProfile(ANA, MORNING)).apply { online.value = false }
+            val viewModel = server.viewModel()
+            advanceUntilIdle()
+            assertEquals(SessionUiState.Home(HomeContent.Ready(ANA)), viewModel.state.value)
+        }
+
+    @Test
+    fun `si el servidor tarda, dice de cuándo son los datos que se ven`() =
+        runTest {
+            val server = FakeServer(SessionState.SignedIn, SavedProfile(ANA, MORNING))
+            server.answer = CompletableDeferred()
+            val viewModel = server.viewModel()
+            advanceTimeBy(1_000)
+            assertEquals(SessionUiState.Home(HomeContent.Ready(ANA)), viewModel.state.value)
+            advanceTimeBy(2_000)
+            assertEquals(stale(Problem.Slow), viewModel.state.value)
+
+            server.answer.complete(RefreshResult.Updated)
+            advanceUntilIdle()
+            assertEquals(SessionUiState.Home(HomeContent.Ready(ANA)), viewModel.state.value)
         }
 
     private fun stale(problem: Problem) = SessionUiState.Home(HomeContent.Ready(ANA, Stale(MORNING, problem)))

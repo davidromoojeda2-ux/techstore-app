@@ -11,7 +11,9 @@ import com.techstore.core.domain.session.SessionRepository
 import com.techstore.core.domain.session.SessionState
 import com.techstore.core.domain.session.SignInResult
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onEach
 import java.time.Instant
 
 internal val ANA = MyProfile("Ana Torres", listOf(Branch("1", "Miraflores"), Branch("2", "San Isidro")))
@@ -25,7 +27,10 @@ internal class FakeServer(
 ) : SessionRepository,
     ProfileRepository,
     Connection {
-    override val state = MutableStateFlow(session)
+    private val current = MutableStateFlow(session)
+
+    // En un equipo real el cambio llega un momento después, desde otro hilo
+    override val state = current.onEach { delay(10) }
     override val saved = MutableStateFlow(saved)
     override val online = MutableStateFlow(true)
 
@@ -38,11 +43,11 @@ internal class FakeServer(
 
     override suspend fun signIn(): SignInResult {
         signIns++
-        return signInResult.await().also { if (it == SignInResult.SignedIn) state.value = SessionState.SignedIn }
+        return signInResult.await().also { if (it == SignInResult.SignedIn) current.value = SessionState.SignedIn }
     }
 
     override suspend fun forget() {
-        state.value = SessionState.SignedOut
+        current.value = SessionState.SignedOut
     }
 
     override suspend fun refresh(): RefreshResult {

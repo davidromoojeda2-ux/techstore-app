@@ -113,8 +113,8 @@ class SessionScreensTest {
             text("Miraflores").assertIsDisplayed()
             text("Sin conexión").assertIsDisplayed()
             text("Datos del 20 de enero, 10:16").assertIsDisplayed()
-            // Se actualiza solo al volver la conexión
-            text("Reintentar").assertDoesNotExist()
+            text("Reintentar").performClick()
+            assertEquals(1, retries)
         } finally {
             TimeZone.setDefault(zone)
         }
@@ -134,6 +134,13 @@ class SessionScreensTest {
         text("Datos del 20 de enero, 10:16").assertIsDisplayed()
         text("Reintentar").performClick()
         assertEquals(1, retries)
+    }
+
+    @Test
+    fun `mientras actualiza dice de cuándo son los datos`() {
+        home(HomeContent.Ready(ANA, Stale(MORNING, Problem.Slow)))
+        text("Actualizando. Datos del 20 de enero, 10:16").assertIsDisplayed()
+        text("Reintentar").assertDoesNotExist()
     }
 
     @Test

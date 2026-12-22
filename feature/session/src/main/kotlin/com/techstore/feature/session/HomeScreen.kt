@@ -65,7 +65,7 @@ private fun Missing(
     val message =
         when (problem) {
             Problem.Offline -> R.string.offline_message
-            Problem.Unreachable -> R.string.unreachable_message
+            Problem.Unreachable, Problem.Slow -> R.string.unreachable_message
             is Problem.Failed -> if (code != null) R.string.unexpected_code_message else R.string.unexpected_message
         }
     ErrorState(headingOf(problem), stringResource(message), onRetry, code = code)

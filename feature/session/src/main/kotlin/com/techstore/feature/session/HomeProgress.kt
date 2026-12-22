@@ -14,14 +14,17 @@ internal data class HomeProgress(
 
     fun started() = copy(refreshing = true)
 
+    /** El servidor tarda: ya hay que decir de cuándo son los datos que se ven. */
+    fun slow() = copy(problem = problem ?: Problem.Slow)
+
+    // Si el servidor respondió, lo que diga Android sobre la conexión ya no importa
     fun finished(result: RefreshResult) =
         copy(
             refreshing = false,
             problem =
-                when {
-                    !online -> Problem.Offline
-                    result is RefreshResult.Failed -> Problem.Failed(result.code)
-                    result == RefreshResult.Unreachable -> Problem.Unreachable
+                when (result) {
+                    is RefreshResult.Failed -> Problem.Failed(result.code)
+                    RefreshResult.Unreachable -> if (online) Problem.Unreachable else Problem.Offline
                     else -> null
                 },
         )

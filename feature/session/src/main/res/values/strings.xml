@@ -30,6 +30,7 @@
     <string name="offline_heading">Sin conexión</string>
     <string name="offline_message">Conéctate a internet para ver tus datos.</string>
     <string name="saved_at">Datos del %1$s</string>
+    <string name="updating">Actualizando. %1$s</string>
     <string name="saved_at_with_code">%1$s. Código %2$s</string>
     <string name="unreachable_heading">El sistema no responde</string>
     <string name="unreachable_message">Espera un momento y vuelve a intentarlo.</string>

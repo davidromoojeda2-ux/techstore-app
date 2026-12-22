@@ -12,6 +12,7 @@ import com.techstore.core.domain.session.SignInResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,8 +94,16 @@ class SessionViewModel
                 // De una en una: si piden otra mientras tanto, se hace al terminar
                 merge(retries, reconnections).onStart { emit(Unit) }.conflate().collect {
                     progress.update { it.started() }
+                    val slow =
+                        launch {
+                            delay(SLOW_MILLIS)
+                            progress.update { it.slow() }
+                        }
                     val result = refresh()
-                    progress.update { it.finished(result) }
+                    slow.cancel()
+                    // Sin sesión, Inicio se está cerrando: volver a dibujarlo taparía el aviso del ingreso
+                    val signedOut = result == RefreshResult.NoAccess || result == RefreshResult.SignedOut
+                    if (!signedOut) progress.update { it.finished(result) }
                 }
             }
 
@@ -114,4 +123,8 @@ class SessionViewModel
                 SignInResult.Failed -> Notice.Failed
                 SignInResult.SignedIn, SignInResult.Cancelled -> null
             }
+
+        private companion object {
+            const val SLOW_MILLIS = 2_000L
+        }
     }
