@@ -38,6 +38,12 @@ class StatesTest {
     }
 
     @Test
+    fun `una fila muestra su nombre`() {
+        show { DrawingRow(TechstoreIcon.Store, "Miraflores") }
+        compose.onNodeWithText("Miraflores").assertIsDisplayed()
+    }
+
+    @Test
     fun `el vacío explica por qué y deja su acción`() {
         var clicks = 0
         show {

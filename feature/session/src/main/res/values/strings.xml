@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los mismos textos que la web cuando la situación es la misma -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
+    <string name="session_brand">Tech Solutions</string>
+    <string name="session_checking">Comprobando tu sesión</string>
+
+    <string name="sign_in_heading">Inicia sesión</string>
+    <string name="sign_in_message">Entra con tu usuario.</string>
+    <string name="sign_in_action">Iniciar sesión</string>
+    <string name="sign_in_opening">Abriendo el ingreso</string>
+
+    <string name="no_connection_heading">Necesitas conexión para entrar</string>
+    <string name="no_connection_message">Conéctate a internet y vuelve a intentarlo.</string>
+    <string name="unavailable_heading">No se puede entrar ahora</string>
+    <string name="unavailable_message">El servicio de ingreso no responde; espera un momento.</string>
+    <string name="failed_heading">No pudiste entrar</string>
+    <string name="failed_message">El ingreso no se completó. Vuelve a intentarlo.</string>
+    <string name="no_access_heading">Tu cuenta no tiene acceso</string>
+    <string name="no_access_message">Pide al administrador que la active.</string>
+    <string name="retry_action">Reintentar</string>
+    <string name="sign_in_again_action">Volver a entrar</string>
+    <string name="other_account_action">Entrar con otra cuenta</string>
+
+    <string name="home_title">Inicio</string>
+    <string name="home_greeting">Hola, %1$s</string>
+    <string name="home_loading">Cargando tus datos</string>
+    <string name="home_branches">Tus sucursales</string>
+    <string name="no_branches_heading">Aún no tienes una sucursal</string>
+    <string name="no_branches_message">Avisa al administrador para que te asigne una.</string>
+    <string name="unreachable_heading">El sistema no responde</string>
+    <string name="unreachable_message">Espera un momento y vuelve a intentarlo.</string>
+    <string name="unexpected_heading">No se pudieron cargar tus datos</string>
+    <string name="unexpected_message">Vuelve a intentarlo.</string>
+    <string name="unexpected_code_message">Vuelve a intentarlo. Si sigue igual, da este código al equipo.</string>
+</resources>
