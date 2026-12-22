@@ -46,4 +46,29 @@ class DatabaseKeyStoreTest {
         val dead = FakeKey(repairable = false).apply { broken = true }
         assertThrows(IOException::class.java) { read(dead) }
     }
+
+    @Test
+    fun `H1_E14 borrarla no deja el archivo y la siguiente es otra`() {
+        val first = read()
+        DatabaseKeyStore(file, key).delete()
+        assertFalse(file.exists())
+        assertFalse(first.contentEquals(read()))
+    }
+
+    @Test
+    fun `H1_E14 si el archivo sobrevive al borrado, ya no se puede leer`() {
+        val first = read()
+        val copy = file.readBytes()
+        DatabaseKeyStore(file, key).delete()
+        file.writeBytes(copy)
+        assertFalse(first.contentEquals(read()))
+    }
+
+    @Test
+    fun `si Android no puede borrar su clave, el archivo se borra igual`() {
+        read()
+        key.stuck = true
+        DatabaseKeyStore(file, key).delete()
+        assertFalse(file.exists())
+    }
 }

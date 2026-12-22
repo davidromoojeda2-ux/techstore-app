@@ -40,9 +40,19 @@ internal class EncryptedFile(
         Files.move(draft.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
+    /** Descarta también la clave: si el archivo sobrevive o alguien guardó una copia, ya no se puede leer. */
     fun delete() {
         file.delete()
         draft.delete()
+        try {
+            key.reset()
+        } catch (_: GeneralSecurityException) {
+            // Android no pudo descartarla; el archivo ya no está
+        } catch (_: ProviderException) {
+            // Igual
+        } catch (_: IOException) {
+            // Igual
+        }
     }
 
     private fun discard(): ByteArray? {

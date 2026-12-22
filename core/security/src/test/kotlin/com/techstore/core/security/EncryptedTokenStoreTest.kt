@@ -63,6 +63,15 @@ class EncryptedTokenStoreTest {
         }
 
     @Test
+    fun `H1_E14 una copia guardada antes de cerrar sesión ya no sirve`() {
+        val store = store().apply { save(TOKENS) }
+        val copy = file.readBytes()
+        store.clear()
+        file.writeBytes(copy)
+        assertNull(store().read())
+    }
+
+    @Test
     fun `si la clave cambió o el archivo se dañó, pide ingresar otra vez`() {
         store().save(TOKENS)
         assertNull(store(FakeKey()).read())

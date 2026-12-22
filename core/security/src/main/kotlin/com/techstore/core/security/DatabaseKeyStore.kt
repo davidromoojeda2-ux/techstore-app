@@ -23,6 +23,10 @@ class DatabaseKeyStore(
             content.write(it)
         }
 
+    /** Sin la clave, la base que cifraba ya no se puede leer, aunque quede una copia del archivo. */
+    @Synchronized
+    fun delete() = content.delete()
+
     private companion object {
         const val KEY_BYTES = 32
     }
