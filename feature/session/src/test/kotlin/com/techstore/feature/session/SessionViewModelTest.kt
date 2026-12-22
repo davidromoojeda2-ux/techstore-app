@@ -1,12 +1,14 @@
 package com.techstore.feature.session
 
-import com.techstore.core.domain.session.ProfileResult
+import com.techstore.core.domain.session.RefreshResult
+import com.techstore.core.domain.session.SavedProfile
 import com.techstore.core.domain.session.SessionState
 import com.techstore.core.domain.session.SignInResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -89,12 +91,12 @@ class SessionViewModelTest {
     @Test
     fun `una cuenta sin acceso vuelve al ingreso con su aviso`() =
         runTest {
-            val server = FakeServer(SessionState.SignedIn).apply { profile = ProfileResult.NoAccess }
+            val server = FakeServer(SessionState.SignedIn).apply { answers(RefreshResult.NoAccess) }
             val viewModel = server.viewModel()
             advanceUntilIdle()
             assertEquals(SessionUiState.Welcome(Notice.NoAccess), viewModel.state.value)
 
-            server.profile = ProfileResult.Loaded(ANA)
+            server.answers(RefreshResult.Updated)
             viewModel.signIn()
             advanceUntilIdle()
             assertEquals(SessionUiState.Home(HomeContent.Ready(ANA)), viewModel.state.value)
@@ -103,7 +105,7 @@ class SessionViewModelTest {
     @Test
     fun `una sesión que ya no sirve vuelve al ingreso`() =
         runTest {
-            val server = FakeServer(SessionState.SignedIn).apply { profile = ProfileResult.SignedOut }
+            val server = FakeServer(SessionState.SignedIn).apply { answers(RefreshResult.SignedOut) }
             val viewModel = server.viewModel()
             advanceUntilIdle()
             assertEquals(SessionUiState.Welcome(), viewModel.state.value)
@@ -112,20 +114,124 @@ class SessionViewModelTest {
     @Test
     fun `si no se cargan los datos, reintenta sin volver a ingresar`() =
         runTest {
-            val server = FakeServer(SessionState.SignedIn).apply { profile = ProfileResult.Unreachable }
+            val server = FakeServer(SessionState.SignedIn).apply { answers(RefreshResult.Unreachable) }
             val viewModel = server.viewModel()
             advanceUntilIdle()
-            assertEquals(SessionUiState.Home(HomeContent.Unreachable), viewModel.state.value)
+            assertEquals(SessionUiState.Home(HomeContent.Missing(Problem.Unreachable)), viewModel.state.value)
 
-            server.profile = ProfileResult.Failed("4bf92f35")
+            server.answer = CompletableDeferred()
             viewModel.retry()
-            assertEquals(SessionUiState.Home(HomeContent.Loading), viewModel.state.value)
             advanceUntilIdle()
-            assertEquals(SessionUiState.Home(HomeContent.Failed("4bf92f35")), viewModel.state.value)
+            assertEquals(SessionUiState.Home(HomeContent.Loading), viewModel.state.value)
+            server.answer.complete(RefreshResult.Failed("4bf92f35"))
+            advanceUntilIdle()
+            assertEquals(SessionUiState.Home(HomeContent.Missing(Problem.Failed("4bf92f35"))), viewModel.state.value)
 
-            server.profile = ProfileResult.Loaded(ANA)
+            server.answers(RefreshResult.Updated)
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals(SessionUiState.Home(HomeContent.Ready(ANA)), viewModel.state.value)
+            assertEquals(0, server.signIns)
+        }
+
+    @Test
+    fun `H1_E10 sin conexión ve los últimos datos con su hora`() =
+        runTest {
+            val server = FakeServer(SessionState.SignedIn, SavedProfile(ANA, MORNING))
+            server.online.value = false
+            server.answers(RefreshResult.Unreachable)
+            val viewModel = server.viewModel()
+            advanceUntilIdle()
+            assertEquals(stale(Problem.Offline), viewModel.state.value)
+        }
+
+    @Test
+    fun `H1_E11 al volver la conexión se actualiza solo y el aviso desaparece`() =
+        runTest {
+            val server = FakeServer(SessionState.SignedIn, SavedProfile(ANA, MORNING))
+            server.online.value = false
+            server.answers(RefreshResult.Unreachable)
+            val viewModel = server.viewModel()
+            advanceUntilIdle()
+
+            server.answer = CompletableDeferred()
+            server.fresh = SavedProfile(ANA.copy(displayName = "Ana T."), NOON)
+            server.online.value = true
+            advanceUntilIdle()
+            assertEquals(stale(Problem.Offline), viewModel.state.value, "El aviso sigue hasta tener datos nuevos")
+
+            server.answer.complete(RefreshResult.Updated)
+            advanceUntilIdle()
+            assertEquals(
+                SessionUiState.Home(HomeContent.Ready(ANA.copy(displayName = "Ana T."))),
+                viewModel.state.value,
+            )
+            assertEquals(2, server.refreshes)
+        }
+
+    @Test
+    fun `si la conexión se va mientras usa la app, aparece el aviso`() =
+        runTest {
+            val server = FakeServer(SessionState.SignedIn)
+            val viewModel = server.viewModel()
+            advanceUntilIdle()
+            server.online.value = false
+            advanceUntilIdle()
+            assertEquals(
+                SessionUiState.Home(HomeContent.Ready(ANA, Stale(NOON, Problem.Offline))),
+                viewModel.state.value,
+            )
+        }
+
+    @Test
+    fun `con el servidor caído ve los últimos datos y puede reintentar`() =
+        runTest {
+            val server = FakeServer(SessionState.SignedIn, SavedProfile(ANA, MORNING))
+            server.answers(RefreshResult.Unreachable)
+            val viewModel = server.viewModel()
+            advanceUntilIdle()
+            assertEquals(stale(Problem.Unreachable), viewModel.state.value)
+
+            server.answers(RefreshResult.Updated)
             viewModel.retry()
             advanceUntilIdle()
             assertEquals(SessionUiState.Home(HomeContent.Ready(ANA)), viewModel.state.value)
         }
+
+    @Test
+    fun `sin conexión y sin datos guardados lo dice`() =
+        runTest {
+            val server = FakeServer(SessionState.SignedIn).apply { online.value = false }
+            server.answers(RefreshResult.Unreachable)
+            val viewModel = server.viewModel()
+            advanceUntilIdle()
+            assertEquals(SessionUiState.Home(HomeContent.Missing(Problem.Offline)), viewModel.state.value)
+        }
+
+    @Test
+    fun `sin una conexión reconocida, si el servidor responde los datos están al día`() =
+        runTest {
+            val server = FakeServer(SessionState.SignedIn, SavedProfile(ANA, MORNING)).apply { online.value = false }
+            val viewModel = server.viewModel()
+            advanceUntilIdle()
+            assertEquals(SessionUiState.Home(HomeContent.Ready(ANA)), viewModel.state.value)
+        }
+
+    @Test
+    fun `si el servidor tarda, dice de cuándo son los datos que se ven`() =
+        runTest {
+            val server = FakeServer(SessionState.SignedIn, SavedProfile(ANA, MORNING))
+            server.answer = CompletableDeferred()
+            val viewModel = server.viewModel()
+            advanceTimeBy(1_000)
+            assertEquals(SessionUiState.Home(HomeContent.Ready(ANA)), viewModel.state.value)
+            advanceTimeBy(2_000)
+            assertEquals(stale(Problem.Slow), viewModel.state.value)
+
+            server.answer.complete(RefreshResult.Updated)
+            advanceUntilIdle()
+            assertEquals(SessionUiState.Home(HomeContent.Ready(ANA)), viewModel.state.value)
+        }
+
+    private fun stale(problem: Problem) = SessionUiState.Home(HomeContent.Ready(ANA, Stale(MORNING, problem)))
 }

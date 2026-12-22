@@ -1,7 +1,7 @@
 package com.techstore.core.network
 
 import android.content.Context
-import android.net.ConnectivityManager
+import com.techstore.core.domain.connection.Connection
 import com.techstore.core.network.auth.AccessTokens
 import com.techstore.core.network.auth.IdentityService
 import com.techstore.core.network.auth.SessionInterceptor
@@ -51,7 +51,9 @@ internal object NetworkModule {
         addresses: ServerAddresses,
         http: OkHttpClient,
         store: TokenStore,
-    ) = SignInFlow(IdentityService(context, addresses.identity, http), store) {
-        context.getSystemService(ConnectivityManager::class.java).activeNetwork != null
-    }
+        connection: DeviceConnection,
+    ) = SignInFlow(IdentityService(context, addresses.identity, http), store) { connection.isOnline }
+
+    @Provides
+    fun connection(device: DeviceConnection): Connection = device
 }

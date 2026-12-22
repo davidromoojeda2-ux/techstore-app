@@ -11,9 +11,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.io.IOException
-import java.security.ProviderException
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
 
 class EncryptedTokenStoreTest {
     @TempDir
@@ -107,23 +104,6 @@ class EncryptedTokenStoreTest {
         val draft = File(folder, "session.nuevo").apply { writeText("a medias") }
         store().clear()
         assertFalse(draft.exists())
-    }
-
-    private class FakeKey(
-        private val repairable: Boolean = true,
-    ) : SessionKey {
-        var broken = false
-        private var key = newKey()
-
-        // Así falla Android Keystore cuando pierde la clave
-        override fun get(): SecretKey = if (broken) throw ProviderException("clave dañada") else key
-
-        override fun reset() {
-            key = newKey()
-            if (repairable) broken = false
-        }
-
-        private fun newKey() = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
     }
 
     private companion object {

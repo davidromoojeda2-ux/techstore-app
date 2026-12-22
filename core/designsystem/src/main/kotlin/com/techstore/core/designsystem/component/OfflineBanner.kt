@@ -31,11 +31,13 @@ private val IconSize = 28.dp
  * Aviso «Sin conexión» sobre los datos guardados. Es amarillo porque es urgente (docs/04).
  *
  * @param detail de cuándo son los datos que se ven.
+ * @param heading otro motivo por el que no se pudieron actualizar.
  */
 @Composable
 fun OfflineBanner(
     modifier: Modifier = Modifier,
     detail: String? = null,
+    heading: String = stringResource(R.string.offline),
 ) {
     Surface(
         modifier =
@@ -51,7 +53,7 @@ fun OfflineBanner(
         ) {
             Icon(painterResource(TechstoreIcon.Offline.drawable), null, Modifier.size(IconSize))
             Column {
-                Text(stringResource(R.string.offline), style = MaterialTheme.typography.titleSmall)
+                Text(heading, style = MaterialTheme.typography.titleSmall)
                 if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall)
             }
         }

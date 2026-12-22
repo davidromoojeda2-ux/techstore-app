@@ -1,11 +1,10 @@
-package com.techstore.core.data.session
+package com.techstore.core.data.profile
 
-import com.techstore.core.domain.session.Branch
-import com.techstore.core.domain.session.MyProfile
-import com.techstore.core.domain.session.ProfileResult
+import com.techstore.core.domain.session.RefreshResult
 import com.techstore.core.network.auth.SignedOutException
 import com.techstore.core.network.generated.apis.MeApi
 import com.techstore.core.network.generated.infrastructure.ApiClient
+import com.techstore.core.network.generated.models.MyProfile
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -16,7 +15,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
-class MobileProfileRepositoryTest {
+class ProfileServerTest {
     private val server = MockWebServer()
 
     @BeforeEach
@@ -25,16 +24,22 @@ class MobileProfileRepositoryTest {
     @AfterEach
     fun stop() = server.close()
 
-    private fun repository(http: OkHttpClient.Builder = OkHttpClient.Builder()) =
-        MobileProfileRepository(ApiClient(server.url("/").toString(), http).createService(MeApi::class.java))
+    private fun profiles(http: OkHttpClient.Builder = OkHttpClient.Builder()) =
+        ProfileServer(ApiClient(server.url("/").toString(), http).createService(MeApi::class.java))
 
     private suspend fun answer(
         status: Int,
         body: String,
-    ): ProfileResult {
+    ): Any {
         server.enqueue(MockResponse(status, headersOf("Content-Type", "application/json"), body))
-        return repository().load()
+        return profiles().fetch().outcome()
     }
+
+    private fun Fetched.outcome(): Any =
+        when (this) {
+            is Fetched.Profile -> value
+            is Fetched.Nothing -> reason
+        }
 
     private fun problem(
         status: Int,
@@ -45,44 +50,43 @@ class MobileProfileRepositoryTest {
     fun `H1_E7 lee el nombre y las sucursales`() =
         runTest {
             val ana = """{"userId":"$ID","displayName":"Ana Torres","branches":[{"id":"$ID","name":"Miraflores"}]}"""
-            assertEquals(
-                ProfileResult.Loaded(MyProfile("Ana Torres", listOf(Branch(ID, "Miraflores")))),
-                answer(200, ana),
-            )
+            val profile = answer(200, ana) as MyProfile
+            assertEquals("Ana Torres", profile.displayName)
+            assertEquals(listOf("Miraflores"), profile.branches.map { it.name })
         }
 
     @Test
     fun `una cuenta sin acceso no es una falla`() =
-        runTest { assertEquals(ProfileResult.NoAccess, answer(403, problem(403, "NO_ACCESS"))) }
+        runTest { assertEquals(RefreshResult.NoAccess, answer(403, problem(403, "NO_ACCESS"))) }
 
     @Test
     fun `si el servidor no reconoce la sesión, hay que ingresar otra vez`() =
-        runTest { assertEquals(ProfileResult.SignedOut, answer(401, problem(401, "UNAUTHENTICATED"))) }
+        runTest { assertEquals(RefreshResult.SignedOut, answer(401, problem(401, "UNAUTHENTICATED"))) }
 
     @Test
     fun `un error inesperado trae su código`() =
-        runTest { assertEquals(ProfileResult.Failed("4bf92f35"), answer(500, problem(500, "INTERNAL_ERROR"))) }
+        runTest { assertEquals(RefreshResult.Failed("4bf92f35"), answer(500, problem(500, "INTERNAL_ERROR"))) }
 
     @Test
     fun `si no se entiende la respuesta, falla sin código`() =
         runTest {
-            assertEquals(ProfileResult.Failed(null), answer(200, "<html>"))
-            assertEquals(ProfileResult.Failed(null), answer(403, "<html>"))
+            assertEquals(RefreshResult.Failed(null), answer(200, "<html>"))
+            assertEquals(RefreshResult.Failed(null), answer(403, "<html>"))
         }
 
     @Test
     fun `si el servidor está apagado o en mantenimiento, no responde`() =
         runTest {
-            assertEquals(ProfileResult.Unreachable, answer(503, "<html>"))
+            assertEquals(RefreshResult.Unreachable, answer(503, "<html>"))
             server.close()
-            assertEquals(ProfileResult.Unreachable, repository().load())
+            assertEquals(RefreshResult.Unreachable, profiles().fetch().outcome())
         }
 
     @Test
     fun `si la sesión venció al renovarla, hay que ingresar otra vez`() =
         runTest {
             val expired = OkHttpClient.Builder().addInterceptor { throw SignedOutException() }
-            assertEquals(ProfileResult.SignedOut, repository(expired).load())
+            assertEquals(RefreshResult.SignedOut, profiles(expired).fetch().outcome())
         }
 
     private companion object {
