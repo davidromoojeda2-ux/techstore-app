@@ -71,7 +71,7 @@ jobs:
       # El emulador necesita 7,4 GB libres y no acepta menos; tras compilar quedaban 5,5. La app no usa .NET, Haskell ni el NDK
       - name: Liberar espacio en disco
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc "$ANDROID_HOME/ndk"
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup "$ANDROID_HOME/ndk"
           df -h /
       # Se compila antes de encender el emulador, para que no compitan por la memoria
       - name: Compilar las pruebas de equipo
@@ -84,11 +84,12 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       # Sin espacio el emulador se cierra al instante y la acción lo espera 10 minutos: mejor fallar aquí con el motivo
+      # 12000 MB: los 7,4 GB del emulador más su descarga, que viene después (imagen 3,2 GB, emulador 0,9 y plataforma 0,1)
       - name: Comprobar que cabe el emulador
         run: |
           libres=$(df --output=avail -BM / | tail -1 | tr -dc 0-9)
           echo "Libres: $libres MB"
-          [ "$libres" -ge 9000 ] || { echo "::error::Faltan MB para el emulador: hay $libres y se piden 9000"; exit 1; }
+          [ "$libres" -ge 12000 ] || { echo "::error::Faltan MB para el emulador: hay $libres y se piden 12000"; exit 1; }
       # connectedDebugAndroidTest no incluye :app, que tiene dos variantes.
       # Android 10 (API 29) es el más antiguo que admite la app: minSdk en gradle/libs.versions.toml
       - name: Pruebas en un emulador con Android 10
