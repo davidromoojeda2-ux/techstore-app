@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Los mismos textos que la web cuando la situación es la misma -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="session_brand">Tech Solutions</string>
     <string name="session_checking">Comprobando tu sesión</string>
 
