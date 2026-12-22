@@ -21,7 +21,17 @@ interface TokenStore {
 
     fun read(): SessionTokens?
 
+    /** Lanza [java.io.IOException] si el equipo no puede guardarla. */
     fun save(tokens: SessionTokens)
+
+    /**
+     * Cambia [previous] por [next], o la borra si es null, solo si sigue siendo la sesión guardada.
+     * Así una renovación que llega tarde no revive una sesión borrada.
+     */
+    fun replace(
+        previous: SessionTokens,
+        next: SessionTokens?,
+    ): Boolean
 
     fun clear()
 }

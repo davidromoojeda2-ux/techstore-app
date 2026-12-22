@@ -16,8 +16,8 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import javax.crypto.Cipher
-import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
@@ -27,8 +27,10 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class EncryptedTokenStore(
     private val file: File,
-    private val key: () -> SecretKey,
+    private val key: SessionKey,
 ) : TokenStore {
+    // Lo que se está escribiendo: un corte a la mitad no puede dejar la sesión incompleta
+    private val draft = File(file.path + ".nuevo")
     private val current by lazy { MutableStateFlow(load()) }
 
     override val signedIn: Flow<Boolean> =
@@ -38,12 +40,9 @@ class EncryptedTokenStore(
 
     @Synchronized
     override fun save(tokens: SessionTokens) {
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val encrypted = cipher.doFinal(Json.encodeToString(tokens).toByteArray())
-        // Un corte a mitad de la escritura no puede dejar la sesión a medias
-        val draft = File(file.path + ".nuevo")
+        val content = encrypt(Json.encodeToString(tokens).toByteArray())
         FileOutputStream(draft).use {
-            it.write(cipher.iv + encrypted)
+            it.write(content)
             it.fd.sync()
         }
         Files.move(draft.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -51,8 +50,19 @@ class EncryptedTokenStore(
     }
 
     @Synchronized
+    override fun replace(
+        previous: SessionTokens,
+        next: SessionTokens?,
+    ): Boolean {
+        if (read() != previous) return false
+        if (next == null) clear() else save(next)
+        return true
+    }
+
+    @Synchronized
     override fun clear() {
         file.delete()
+        draft.delete()
         current.value = null
     }
 
@@ -60,6 +70,8 @@ class EncryptedTokenStore(
         try {
             if (file.exists()) decrypt(file.readBytes()) else null
         } catch (_: GeneralSecurityException) {
+            discard()
+        } catch (_: ProviderException) {
             discard()
         } catch (_: SerializationException) {
             discard()
@@ -72,10 +84,28 @@ class EncryptedTokenStore(
         return null
     }
 
+    /** Si Android dañó la clave, crea otra: con la vieja nadie podría volver a ingresar. */
+    private fun encrypt(text: ByteArray): ByteArray =
+        tryEncrypt(text)
+            .recoverCatching {
+                key.reset()
+                tryEncrypt(text).getOrThrow()
+            }.getOrElse { throw IOException("No se pudo cifrar la sesión", it) }
+
+    private fun tryEncrypt(text: ByteArray): Result<ByteArray> =
+        try {
+            val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key.get()) }
+            Result.success(cipher.iv + cipher.doFinal(text))
+        } catch (e: GeneralSecurityException) {
+            Result.failure(e)
+        } catch (e: ProviderException) {
+            Result.failure(e)
+        }
+
     private fun decrypt(content: ByteArray): SessionTokens {
         if (content.size <= IV_BYTES) throw IOException("Archivo de sesión incompleto")
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, content, 0, IV_BYTES))
+        cipher.init(Cipher.DECRYPT_MODE, key.get(), GCMParameterSpec(TAG_BITS, content, 0, IV_BYTES))
         val text = cipher.doFinal(content, IV_BYTES, content.size - IV_BYTES)
         return Json.decodeFromString(text.decodeToString())
     }

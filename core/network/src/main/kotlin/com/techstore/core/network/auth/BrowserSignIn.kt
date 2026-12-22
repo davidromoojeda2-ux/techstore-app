@@ -5,6 +5,8 @@ import android.content.Intent
 import com.techstore.core.domain.session.SignInResult
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -15,16 +17,26 @@ class BrowserSignIn
     constructor(
         @param:ApplicationContext private val context: Context,
     ) {
-        @Volatile
-        private var waiting: CompletableDeferred<SignInResult>? = null
+        private val waiting = ConcurrentHashMap<Int, CompletableDeferred<SignInResult>>()
+        private val attempts = AtomicInteger()
 
         suspend fun start(): SignInResult {
-            val result = CompletableDeferred<SignInResult>().also { waiting = it }
-            context.startActivity(Intent(context, SignInActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val attempt = attempts.incrementAndGet()
+            val result = CompletableDeferred<SignInResult>().also { waiting[attempt] = it }
+            val screen = Intent(context, SignInActivity::class.java).putExtra(ATTEMPT, attempt)
+            context.startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return result.await()
         }
 
-        internal fun finish(result: SignInResult) {
-            waiting?.complete(result)
+        /** Entrega el resultado a quien abrió [screen]. Si se cierra tarde, no toca el intento siguiente. */
+        internal fun finish(
+            screen: Intent,
+            result: SignInResult,
+        ) {
+            waiting.remove(screen.getIntExtra(ATTEMPT, 0))?.complete(result)
+        }
+
+        private companion object {
+            const val ATTEMPT = "intento"
         }
     }

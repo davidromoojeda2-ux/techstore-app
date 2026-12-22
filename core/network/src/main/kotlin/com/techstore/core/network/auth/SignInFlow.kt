@@ -58,6 +58,9 @@ internal class SignInFlow(
             SignInResult.SignedIn
         } catch (e: AuthorizationException) {
             resultOf(e)
+        } catch (_: IOException) {
+            // El equipo no pudo guardar la sesión
+            SignInResult.Failed
         }
     }
 

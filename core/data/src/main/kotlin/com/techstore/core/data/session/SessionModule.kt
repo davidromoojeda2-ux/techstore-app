@@ -5,8 +5,8 @@ import com.techstore.core.domain.session.LoadMyProfile
 import com.techstore.core.domain.session.ProfileRepository
 import com.techstore.core.domain.session.SessionRepository
 import com.techstore.core.security.EncryptedTokenStore
+import com.techstore.core.security.KeystoreKey
 import com.techstore.core.security.TokenStore
-import com.techstore.core.security.keystoreKey
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -31,7 +31,7 @@ internal interface SessionModule {
         @Singleton
         fun tokens(
             @ApplicationContext context: Context,
-        ): TokenStore = EncryptedTokenStore(File(context.noBackupFilesDir, "sesion")) { keystoreKey("sesion") }
+        ): TokenStore = EncryptedTokenStore(File(context.noBackupFilesDir, "sesion"), KeystoreKey("sesion"))
 
         @Provides
         fun loadMyProfile(

@@ -14,10 +14,15 @@ import java.io.File
 class KeystoreKeyTest {
     private val file = File(InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir, "prueba")
 
-    private fun store() = EncryptedTokenStore(file) { keystoreKey("prueba") }
+    private val key = KeystoreKey("prueba")
+
+    private fun store() = EncryptedTokenStore(file, key)
 
     @After
-    fun clean() = store().clear()
+    fun clean() {
+        store().clear()
+        key.reset()
+    }
 
     @Test
     fun cifraYLeeConLaMismaClave() {
@@ -27,5 +32,15 @@ class KeystoreKeyTest {
     }
 
     @Test
-    fun laClaveNoSaleDelEquipo() = assertNull(keystoreKey("prueba").encoded)
+    fun laClaveNoSaleDelEquipo() = assertNull(key.get().encoded)
+
+    @Test
+    fun conOtraClaveSePuedeSeguirGuardando() {
+        val tokens = SessionTokens("acceso", "renovacion", 1_000, "https://ejemplo/token")
+        store().save(tokens)
+        key.reset()
+        assertNull(store().read())
+        store().save(tokens)
+        assertEquals(tokens, store().read())
+    }
 }

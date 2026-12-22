@@ -52,7 +52,8 @@ internal class AccessTokens(
                 .post(form)
                 .build()
         val renewed = http.newCall(request).execute().use { read(it, tokens) }
-        store.save(renewed)
+        // Si alguien cerró la sesión durante la llamada, no se vuelve a guardar
+        if (!store.replace(tokens, renewed)) throw SignedOutException()
         return renewed.accessToken
     }
 
@@ -62,7 +63,7 @@ internal class AccessTokens(
     ): SessionTokens {
         val body = response.body.string()
         if (response.code == BAD_REQUEST && parse<Rejection>(body).error == "invalid_grant") {
-            store.clear()
+            store.replace(previous, null)
             throw SignedOutException()
         }
         if (!response.isSuccessful) throw IOException("La renovación respondió ${response.code}")

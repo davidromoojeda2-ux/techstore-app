@@ -2,6 +2,7 @@ package com.techstore.core.network.auth
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.net.toUri
 import com.techstore.core.security.SessionTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -29,7 +30,7 @@ import kotlin.coroutines.resumeWithException
 
 /** Cliente público de la app en Keycloak (`infra/keycloak` en la base). */
 internal const val CLIENT_ID = "techstore-app"
-private val REDIRECT = Uri.parse("com.techstore.app:/oauth2redirect")
+private val REDIRECT = "com.techstore.app:/oauth2redirect".toUri()
 
 /** Ingreso con Keycloak en el navegador del sistema: la app nunca ve la contraseña (ADR-004). */
 internal class IdentityService(

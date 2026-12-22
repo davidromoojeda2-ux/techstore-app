@@ -54,7 +54,7 @@ class SignInActivity : ComponentActivity() {
     override fun onDestroy() {
         browser.dispose()
         // Si alguien la cerró sin terminar, el botón vuelve a servir
-        if (isFinishing) signIn.finish(SignInResult.Cancelled)
+        if (isFinishing) signIn.finish(intent, SignInResult.Cancelled)
         super.onDestroy()
     }
 
@@ -76,7 +76,7 @@ class SignInActivity : ComponentActivity() {
         }
 
     private fun finishWith(result: SignInResult) {
-        signIn.finish(result)
+        signIn.finish(intent, result)
         finish()
     }
 

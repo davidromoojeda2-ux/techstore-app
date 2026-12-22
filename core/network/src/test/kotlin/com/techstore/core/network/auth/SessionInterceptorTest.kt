@@ -116,6 +116,14 @@ class SessionInterceptorTest {
     }
 
     @Test
+    fun `si la sesión se borró mientras se renovaba, no la revive`() {
+        signedIn(expiresAt = NOW)
+        store.beforeReplace = { store.clear() }
+        assertThrows(SignedOutException::class.java) { call() }
+        assertNull(store.read())
+    }
+
+    @Test
     fun `sin sesión no llama al servidor`() {
         store = MemoryTokenStore()
         assertThrows(SignedOutException::class.java) { call() }

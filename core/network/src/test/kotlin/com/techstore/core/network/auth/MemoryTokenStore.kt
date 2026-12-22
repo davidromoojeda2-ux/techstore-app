@@ -13,8 +13,19 @@ internal class MemoryTokenStore(
 
     override fun read() = current.value
 
+    /** Lo que ocurre justo antes de guardar, para probar cruces. */
+    var beforeReplace: () -> Unit = {}
+
     override fun save(tokens: SessionTokens) {
         current.value = tokens
+    }
+
+    override fun replace(
+        previous: SessionTokens,
+        next: SessionTokens?,
+    ): Boolean {
+        beforeReplace()
+        return current.compareAndSet(previous, next)
     }
 
     override fun clear() {
