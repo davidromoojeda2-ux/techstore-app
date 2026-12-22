@@ -1,0 +1,81 @@
+# Verificación de cada PR, a cualquier rama, y de cada push a `develop` y `main` (ADR-025).
+# Las ramas protegidas exigen un solo resultado: `verificar`. Misma forma que `verificar.yml` de la base.
+name: Verificar
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verificar-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # gradle-wrapper.jar está en git: se comprueba que sea un wrapper oficial de Gradle antes de ejecutarlo
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # JDK 25 como en el README; el código compila para Java 17 (build-logic)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+      # Desde la API 37 el paquete lleva la versión menor: android-37.0, no android-37
+      - name: SDK de Android 37
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"'
+      - name: Pruebas, ktlint y Detekt
+        # Menor que el del trabajo: un paso vencido cuenta como falla y avisa; un trabajo vencido, como cancelado
+        timeout-minutes: 30
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest ktlintCheck detekt
+      - name: APK de depuración
+        timeout-minutes: 15
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Guardar los informes de la falla
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: informes-app
+          path: "**/build/reports/"
+          retention-days: 7
+
+  verificar:
+    # Con always(): un trabajo omitido contaría como aprobado
+    if: ${{ always() }}
+    needs: [app]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Todo debe haber pasado
+        env:
+          RESULTADOS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTADOS"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTADOS" > /dev/null
+      - name: Avisar la falla en Slack
+        if: ${{ failure() && contains(needs.*.result, 'failure') }}
+        env:
+          WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RESULTADOS: ${{ toJSON(needs) }}
+          RAMA: ${{ github.head_ref || github.ref_name }}
+          ENLACE: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::Falta el secreto SLACK_WEBHOOK_URL: no se avisó en Slack"
+            exit 0
+          fi
+          jq -n --argjson r "$RESULTADOS" '{text: (":x: *\(env.GITHUB_REPOSITORY)*: falló la verificación de `\(env.RAMA | gsub("[`<>&]"; ""))` ("
+            + ([$r | to_entries[] | select(.value.result == "failure") | .key] | join(", "))
+            + "). Máximo dos intentos; después decide una persona.\n\(env.ENLACE)")}' |
+            curl --silent --show-error --fail --max-time 10 -H 'Content-Type: application/json' --data @- "$WEBHOOK"
