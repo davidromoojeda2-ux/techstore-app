@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.techstore.core.security.DatabaseKeyStore
+import net.zetetic.database.sqlcipher.SQLiteNotADatabaseException
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 /** Base local cifrada con SQLCipher (docs/02 §4). */
@@ -15,19 +16,34 @@ abstract class TechstoreDatabase : RoomDatabase() {
     companion object {
         internal const val NAME = "techstore.db"
 
-        /** Usa el disco: no llamarla en el hilo principal. Lanza [java.io.IOException] si no puede guardar la clave. */
+        /**
+         * Usa el disco: no llamarla en el hilo principal. Lanza [java.io.IOException] si no puede guardar la clave.
+         *
+         * Si el archivo se dañó o su clave se perdió, empieza una base vacía: la anterior ya no se puede leer.
+         */
         fun open(
             context: Context,
             keys: DatabaseKeyStore,
         ): TechstoreDatabase {
             System.loadLibrary("sqlcipher")
             val key = keys.read(onCreate = { context.deleteDatabase(NAME) })
-            // Entre x'' SQLCipher la usa tal cual: ya es aleatoria y no hace falta derivarla
-            val factory = SupportOpenHelperFactory("x'${key.toHexString()}'".toByteArray())
-            return Room
-                .databaseBuilder(context, TechstoreDatabase::class.java, NAME)
-                .openHelperFactory(factory)
-                .build()
+            val database = build(context, key)
+            return try {
+                database.apply { openHelper.writableDatabase }
+            } catch (_: SQLiteNotADatabaseException) {
+                database.close()
+                context.deleteDatabase(NAME)
+                build(context, key)
+            }
         }
+
+        private fun build(
+            context: Context,
+            key: ByteArray,
+        ) = Room
+            .databaseBuilder(context, TechstoreDatabase::class.java, NAME)
+            // Entre x'' SQLCipher usa la clave tal cual: ya es aleatoria y no hace falta derivarla
+            .openHelperFactory(SupportOpenHelperFactory("x'${key.toHexString()}'".toByteArray()))
+            .build()
     }
 }
