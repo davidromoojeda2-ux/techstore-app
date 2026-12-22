@@ -35,7 +35,6 @@ private const val ROWS = 3
 private const val PULSE_MILLIS = 1_400
 private const val PULSE_ALPHA = 0.5f
 private const val LINE_WIDTH = 0.5f
-private val DrawingSize = 52.dp
 private val LineHeight = 20.dp
 
 /** Filas vacías mientras llegan los datos. TalkBack lee [label]. */
@@ -74,7 +73,7 @@ private fun LoadingRow() {
         horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(DrawingSize).background(color, MaterialTheme.shapes.small))
+        Box(Modifier.size(RowDrawingSize).background(color, MaterialTheme.shapes.small))
         Box(Modifier.fillMaxWidth(LINE_WIDTH).height(LineHeight).background(color, PillShape))
     }
 }
