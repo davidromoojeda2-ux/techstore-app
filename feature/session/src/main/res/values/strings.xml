@@ -27,6 +27,10 @@
     <string name="home_branches">Tus sucursales</string>
     <string name="no_branches_heading">Aún no tienes una sucursal</string>
     <string name="no_branches_message">Avisa al administrador para que te asigne una.</string>
+    <string name="offline_heading">Sin conexión</string>
+    <string name="offline_message">Conéctate a internet para ver tus datos.</string>
+    <string name="saved_at">Datos del %1$s</string>
+    <string name="saved_at_with_code">%1$s. Código %2$s</string>
     <string name="unreachable_heading">El sistema no responde</string>
     <string name="unreachable_message">Espera un momento y vuelve a intentarlo.</string>
     <string name="unexpected_heading">No se pudieron cargar tus datos</string>

@@ -23,6 +23,7 @@ import com.techstore.core.designsystem.theme.Spacing
 import com.techstore.core.designsystem.theme.TechstoreTheme
 import com.techstore.core.domain.session.Branch
 import com.techstore.core.domain.session.MyProfile
+import java.time.Instant
 
 @Composable
 internal fun HomeScreen(
@@ -31,6 +32,7 @@ internal fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.verticalScroll(rememberScrollState())) {
+        (content as? HomeContent.Ready)?.stale?.let { StaleNotice(it, onRetry) }
         val title =
             if (content is HomeContent.Ready) {
                 stringResource(R.string.home_greeting, content.profile.displayName)
@@ -47,28 +49,26 @@ internal fun HomeScreen(
                 Branches(content.profile.branches)
             }
 
-            HomeContent.Unreachable -> {
-                ErrorState(
-                    heading = stringResource(R.string.unreachable_heading),
-                    message = stringResource(R.string.unreachable_message),
-                    onRetry = onRetry,
-                )
-            }
-
-            is HomeContent.Failed -> {
-                val hasCode = content.code != null
-                ErrorState(
-                    heading = stringResource(R.string.unexpected_heading),
-                    message =
-                        stringResource(
-                            if (hasCode) R.string.unexpected_code_message else R.string.unexpected_message,
-                        ),
-                    onRetry = onRetry,
-                    code = content.code,
-                )
+            is HomeContent.Missing -> {
+                Missing(content.problem, onRetry)
             }
         }
     }
+}
+
+@Composable
+private fun Missing(
+    problem: Problem,
+    onRetry: () -> Unit,
+) {
+    val code = (problem as? Problem.Failed)?.code
+    val message =
+        when (problem) {
+            Problem.Offline -> R.string.offline_message
+            Problem.Unreachable -> R.string.unreachable_message
+            is Problem.Failed -> if (code != null) R.string.unexpected_code_message else R.string.unexpected_message
+        }
+    ErrorState(headingOf(problem), stringResource(message), onRetry, code = code)
 }
 
 @Composable
@@ -104,5 +104,6 @@ private fun Heading(
 @Composable
 private fun HomeScreenPreview() {
     val profile = MyProfile("Ana Torres", listOf(Branch("1", "Miraflores"), Branch("2", "San Isidro")))
-    TechstoreTheme { HomeScreen(HomeContent.Ready(profile), onRetry = {}) }
+    val stale = Stale(Instant.parse("2027-01-20T15:16:00Z"), Problem.Offline)
+    TechstoreTheme { HomeScreen(HomeContent.Ready(profile, stale), onRetry = {}) }
 }

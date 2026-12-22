@@ -1,13 +1,13 @@
 package com.techstore.core.domain.session
 
-/** Lee el perfil. Si la persona ya no puede verlo, borra su sesión del equipo. */
-class LoadMyProfile(
+/** Actualiza el perfil. Si la persona ya no puede verlo, borra su sesión del equipo. */
+class RefreshMyProfile(
     private val profiles: ProfileRepository,
     private val sessions: SessionRepository,
 ) {
-    suspend operator fun invoke(): ProfileResult {
-        val result = profiles.load()
-        if (result == ProfileResult.NoAccess || result == ProfileResult.SignedOut) sessions.forget()
+    suspend operator fun invoke(): RefreshResult {
+        val result = profiles.refresh()
+        if (result == RefreshResult.NoAccess || result == RefreshResult.SignedOut) sessions.forget()
         return result
     }
 }

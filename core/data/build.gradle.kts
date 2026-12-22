@@ -3,6 +3,13 @@ plugins {
     id("techstore.android.hilt")
 }
 
+android {
+    // Robolectric da una base SQLite sin emulador
+    testOptions.unitTests.isIncludeAndroidResources = true
+    // El manifiesto de las pruebas incluye el de AppAuth, que la pide
+    defaultConfig.manifestPlaceholders["appAuthRedirectScheme"] = "com.techstore.app"
+}
+
 dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:network"))
@@ -12,4 +19,8 @@ dependencies {
 
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.androidx.test.junit)
+    testImplementation(libs.robolectric)
+    // El ejecutor de Robolectric es de JUnit 4
+    testRuntimeOnly(libs.junit.vintage)
 }

@@ -2,16 +2,27 @@ package com.techstore.feature.session
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.techstore.core.domain.session.LoadMyProfile
-import com.techstore.core.domain.session.ProfileResult
+import com.techstore.core.domain.connection.Connection
+import com.techstore.core.domain.session.ProfileRepository
+import com.techstore.core.domain.session.RefreshMyProfile
+import com.techstore.core.domain.session.RefreshResult
 import com.techstore.core.domain.session.SessionRepository
 import com.techstore.core.domain.session.SessionState
 import com.techstore.core.domain.session.SignInResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -20,17 +31,21 @@ class SessionViewModel
     @Inject
     constructor(
         private val sessions: SessionRepository,
-        private val loadMyProfile: LoadMyProfile,
+        private val profiles: ProfileRepository,
+        private val connection: Connection,
+        private val refreshMyProfile: RefreshMyProfile,
     ) : ViewModel() {
         private val current = MutableStateFlow<SessionUiState>(SessionUiState.Checking)
         val state: StateFlow<SessionUiState> = current.asStateFlow()
 
+        private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
         init {
             viewModelScope.launch {
-                sessions.state.collect { session ->
+                sessions.state.collectLatest { session ->
                     when (session) {
                         SessionState.SignedIn -> {
-                            load()
+                            showHome()
                         }
 
                         // Si ya está en el ingreso, conserva el aviso que se está mostrando
@@ -56,21 +71,41 @@ class SessionViewModel
             }
         }
 
-        fun retry() = load()
-
-        private fun load() {
-            current.value = SessionUiState.Home(HomeContent.Loading)
-            viewModelScope.launch {
-                current.value =
-                    when (val result = loadMyProfile()) {
-                        is ProfileResult.Loaded -> SessionUiState.Home(HomeContent.Ready(result.profile))
-                        is ProfileResult.Failed -> SessionUiState.Home(HomeContent.Failed(result.code))
-                        ProfileResult.Unreachable -> SessionUiState.Home(HomeContent.Unreachable)
-                        ProfileResult.NoAccess -> SessionUiState.Welcome(Notice.NoAccess)
-                        ProfileResult.SignedOut -> SessionUiState.Welcome()
-                    }
-            }
+        fun retry() {
+            retries.tryEmit(Unit)
         }
+
+        /** Muestra lo guardado en el equipo y lo actualiza al empezar, al reintentar y al volver la conexión. */
+        private suspend fun showHome() =
+            coroutineScope {
+                val progress = MutableStateFlow(HomeProgress())
+                val reconnections = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+                launch {
+                    combine(profiles.saved, progress) { saved, step -> step.contentOf(saved) }
+                        .collect { current.value = SessionUiState.Home(it) }
+                }
+                launch {
+                    connection.online.withIndex().collect { (index, online) ->
+                        progress.update { it.connection(online) }
+                        if (online && index > 0) reconnections.emit(Unit)
+                    }
+                }
+                // De una en una: si piden otra mientras tanto, se hace al terminar
+                merge(retries, reconnections).onStart { emit(Unit) }.conflate().collect {
+                    progress.update { it.started() }
+                    val result = refresh()
+                    progress.update { it.finished(result) }
+                }
+            }
+
+        /** Corre aparte: si borra la sesión, Inicio se cierra y aún falta decir por qué. */
+        private suspend fun refresh(): RefreshResult =
+            viewModelScope
+                .async {
+                    refreshMyProfile().also {
+                        if (it == RefreshResult.NoAccess) current.value = SessionUiState.Welcome(Notice.NoAccess)
+                    }
+                }.await()
 
         private fun noticeOf(result: SignInResult): Notice? =
             when (result) {

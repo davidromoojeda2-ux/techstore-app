@@ -1,6 +1,7 @@
 package com.techstore.feature.session
 
 import com.techstore.core.domain.session.MyProfile
+import java.time.Instant
 
 sealed interface SessionUiState {
     /** Todavía no se sabe si el equipo guarda una sesión. */
@@ -23,13 +24,32 @@ enum class Notice { NoConnection, Unavailable, Failed, NoAccess }
 sealed interface HomeContent {
     data object Loading : HomeContent
 
+    /** @param stale null si los datos están al día. */
     data class Ready(
         val profile: MyProfile,
+        val stale: Stale? = null,
     ) : HomeContent
 
-    data object Unreachable : HomeContent
+    /** No hay datos guardados que mostrar. */
+    data class Missing(
+        val problem: Problem,
+    ) : HomeContent
+}
 
+/** Los datos son los guardados en [updatedAt] y no se pudieron actualizar. */
+data class Stale(
+    val updatedAt: Instant,
+    val problem: Problem,
+)
+
+sealed interface Problem {
+    data object Offline : Problem
+
+    /** Hay conexión, pero el servidor no responde. */
+    data object Unreachable : Problem
+
+    /** @param code el que la persona da al equipo (H1-E25). */
     data class Failed(
         val code: String?,
-    ) : HomeContent
+    ) : Problem
 }

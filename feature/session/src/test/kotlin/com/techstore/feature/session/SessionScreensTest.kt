@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.TimeZone
 
 @RunWith(AndroidJUnit4::class)
 class SessionScreensTest {
@@ -91,7 +92,7 @@ class SessionScreensTest {
 
     @Test
     fun `un error muestra su código y deja reintentar`() {
-        home(HomeContent.Failed("4bf92f35"))
+        home(HomeContent.Missing(Problem.Failed("4bf92f35")))
         text("Código 4bf92f35").assertIsDisplayed()
         text("Reintentar").performClick()
         assertEquals(1, retries)
@@ -99,7 +100,53 @@ class SessionScreensTest {
 
     @Test
     fun `si el sistema no responde lo dice`() {
-        home(HomeContent.Unreachable)
+        home(HomeContent.Missing(Problem.Unreachable))
         text("El sistema no responde").assertIsDisplayed()
+    }
+
+    @Test
+    fun `H1_E10 muestra los datos, el aviso y la hora de Lima aunque el equipo use otra zona`() {
+        val zone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+            home(HomeContent.Ready(ANA, Stale(MORNING, Problem.Offline)))
+            text("Miraflores").assertIsDisplayed()
+            text("Sin conexión").assertIsDisplayed()
+            text("Datos del 20 de enero, 10:16").assertIsDisplayed()
+            // Se actualiza solo al volver la conexión
+            text("Reintentar").assertDoesNotExist()
+        } finally {
+            TimeZone.setDefault(zone)
+        }
+    }
+
+    @Test
+    fun `H1_E11 con datos al día no hay aviso`() {
+        home(HomeContent.Ready(ANA))
+        text("Sin conexión").assertDoesNotExist()
+    }
+
+    @Test
+    fun `con el servidor caído muestra los datos guardados y deja reintentar`() {
+        home(HomeContent.Ready(ANA, Stale(MORNING, Problem.Unreachable)))
+        text("Miraflores").assertIsDisplayed()
+        text("El sistema no responde").assertIsDisplayed()
+        text("Datos del 20 de enero, 10:16").assertIsDisplayed()
+        text("Reintentar").performClick()
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun `si falla con datos guardados también da el código`() {
+        home(HomeContent.Ready(ANA, Stale(MORNING, Problem.Failed("4bf92f35"))))
+        text("No se pudieron cargar tus datos").assertIsDisplayed()
+        text("Datos del 20 de enero, 10:16. Código 4bf92f35").assertIsDisplayed()
+    }
+
+    @Test
+    fun `sin conexión y sin datos dice qué hacer`() {
+        home(HomeContent.Missing(Problem.Offline))
+        text("Sin conexión").assertIsDisplayed()
+        text("Conéctate a internet para ver tus datos.").assertIsDisplayed()
     }
 }
