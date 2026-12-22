@@ -12,7 +12,6 @@ composeBom = "2026.09.00"
 activity = "1.13.0"
 lifecycle = "2.11.1"
 appauth = "0.11.1"
-# Se usan desde H1-15
 room = "2.8.5"
 sqlcipher = "4.21.0"
 
@@ -49,7 +48,7 @@ hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hil
 appauth = { module = "net.openid:appauth", version.ref = "appauth" }
 kotlin-metadata = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 sqlcipher = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipher" }
 
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
