@@ -15,3 +15,6 @@ dependencies {
     testImplementation(catalog.findLibrary("junit").get())
     testRuntimeOnly(catalog.findLibrary("junit-launcher").get())
 }
+
+// Sin pruebas de equipo no se compila su APK: al correrlo, Android anota una falla que Gradle da por buena
+androidComponents.beforeVariants { it.androidTest.enable = file("src/androidTest").exists() }
