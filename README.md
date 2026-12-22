@@ -23,4 +23,5 @@ Necesitas JDK 25 y el SDK de Android 37 (`ANDROID_HOME`). En Windows usa `gradle
 
 - **Variantes:** `local` usa el servidor de tu equipo y es la única que permite tráfico sin cifrar, solo a `localhost`. `staging` exige HTTPS.
 - **Contrato:** para actualizarlo, copia `contracts/openapi/mobile-api.yaml` de la base a `contrato/`. El cliente se genera solo al compilar.
+- **Componentes:** el tema y las piezas compartidas están en `:core:designsystem`. Sus pruebas corren sin emulador, con Robolectric; la primera vez descarga la imagen de Android que usa.
 - **Módulo nuevo:** agrégalo en `settings.gradle.kts` y aplica un plugin de `build-logic/` (`techstore.android.feature`, `techstore.android.library` o `techstore.kotlin.library`).
