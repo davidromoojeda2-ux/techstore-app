@@ -1,6 +1,7 @@
 package com.techstore.core.database
 
 import android.content.Context
+import android.database.SQLException
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -30,8 +31,9 @@ abstract class TechstoreDatabase : RoomDatabase() {
             val database = build(context, key)
             return try {
                 database.apply { openHelper.writableDatabase }
-            } catch (_: SQLiteNotADatabaseException) {
+            } catch (e: SQLException) {
                 database.close()
+                if (e !is SQLiteNotADatabaseException) throw e
                 context.deleteDatabase(NAME)
                 build(context, key)
             }
