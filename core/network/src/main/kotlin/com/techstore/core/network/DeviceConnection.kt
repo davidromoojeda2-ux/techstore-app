@@ -3,6 +3,7 @@ package com.techstore.core.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import com.techstore.core.domain.connection.Connection
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
@@ -11,7 +12,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import javax.inject.Inject
 
-/** La red que Android usa por defecto en este equipo. */
+/** Hay conexión si Android comprobó que la red llega a internet: un wifi con el internet caído no cuenta. */
 internal class DeviceConnection
     @Inject
     constructor(
@@ -19,14 +20,21 @@ internal class DeviceConnection
     ) : Connection {
         private val manager get() = context.getSystemService(ConnectivityManager::class.java)
 
-        val isOnline get() = manager.activeNetwork != null
+        val isOnline get() = manager.getNetworkCapabilities(manager.activeNetwork).reachInternet()
+
+        private fun NetworkCapabilities?.reachInternet() =
+            this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
 
         override val online =
             callbackFlow {
                 val callback =
                     object : ConnectivityManager.NetworkCallback() {
-                        override fun onAvailable(network: Network) {
-                            trySend(true)
+                        // Android la llama también justo después de conectarse
+                        override fun onCapabilitiesChanged(
+                            network: Network,
+                            networkCapabilities: NetworkCapabilities,
+                        ) {
+                            trySend(networkCapabilities.reachInternet())
                         }
 
                         override fun onLost(network: Network) {
