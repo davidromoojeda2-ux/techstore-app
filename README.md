@@ -18,7 +18,7 @@ Necesitas JDK 25 y el SDK de Android 37 (`ANDROID_HOME`). En Windows usa `gradle
 | Pruebas, formato y análisis | `./gradlew testDebugUnitTest ktlintCheck detekt` |
 | Todas las puertas de calidad (lint, límites, cobertura, duplicación) | `./gradlew check` |
 | Instalar en un equipo o emulador | `./gradlew :app:installLocalDebug` |
-| Pruebas en un equipo o emulador | `./gradlew :app:connectedLocalDebugAndroidTest :app:connectedStagingDebugAndroidTest :core:security:connectedDebugAndroidTest :core:database:connectedDebugAndroidTest` |
+| Pruebas en un equipo o emulador | `./gradlew :app:connectedLocalDebugAndroidTest :app:connectedStagingDebugAndroidTest :core:security:connectedDebugAndroidTest :core:database:connectedDebugAndroidTest :core:data:connectedDebugAndroidTest` |
 | Corregir el formato | `./gradlew ktlintFormat` |
 
 ## Usar la app con el servidor de tu equipo
@@ -48,6 +48,7 @@ Necesitas JDK 25 y el SDK de Android 37 (`ANDROID_HOME`). En Windows usa `gradle
 | «El sistema no responde» | El servidor está apagado o falta el puerto 8080 |
 | «Sin conexión» con datos | El equipo no tiene red. Son los últimos guardados y se actualizan solos cuando vuelve |
 | «Cierra la sesión anterior» | Quedó abierta la de alguien en ese navegador. Toca «Cerrar sesión» y entra con tu cuenta |
+| «Cerramos tu sesión» | Pasaron 12 horas desde el ingreso o la hora del equipo retrocedió más de 5 minutos |
 | «No pudiste entrar» después de escribir bien tu contraseña | Revisa la hora del equipo: con más de 10 minutos de diferencia no deja entrar |
 
 ## Detalles
@@ -55,4 +56,5 @@ Necesitas JDK 25 y el SDK de Android 37 (`ANDROID_HOME`). En Windows usa `gradle
 - **Contrato:** para actualizarlo, copia `contracts/openapi/mobile-api.yaml` de la base a `contrato/`. El cliente se genera solo al compilar.
 - **Componentes:** el tema y las piezas compartidas están en `:core:designsystem`. Sus pruebas corren sin emulador, con Robolectric; la primera vez descarga la imagen de Android que usa.
 - **Datos sin conexión:** Inicio lee siempre de la base cifrada de `:core:database`; el servidor solo la actualiza. Si cambias una entidad, sube la versión, agrega su migración y guarda en git el esquema nuevo de `core/database/schemas/`.
+- **Cierre de sesión:** `DeviceSessionRepository` borra la base, sus claves y los tokens. Al vencer las 12 horas (`SessionLimit`) solo termina la sesión: los datos quedan ocultos hasta que entre la misma persona, y se borran si entra otra.
 - **Módulo nuevo:** agrégalo en `settings.gradle.kts` y aplica un plugin de `build-logic/` (`techstore.android.feature`, `techstore.android.library` o `techstore.kotlin.library`).

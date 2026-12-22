@@ -39,6 +39,15 @@ abstract class TechstoreDatabase : RoomDatabase() {
             }
         }
 
+        /** Primero la clave: sin ella no se puede leer nada, aunque el resto quede a medias. */
+        fun delete(
+            context: Context,
+            keys: DatabaseKeyStore,
+        ) {
+            keys.delete()
+            context.deleteDatabase(NAME)
+        }
+
         private fun build(
             context: Context,
             key: ByteArray,

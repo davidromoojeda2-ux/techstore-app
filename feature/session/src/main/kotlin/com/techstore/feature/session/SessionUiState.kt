@@ -19,7 +19,7 @@ sealed interface SessionUiState {
 }
 
 /** Por qué no pudo entrar. */
-enum class Notice { NoConnection, Unavailable, Failed, NoAccess }
+enum class Notice { NoConnection, Unavailable, Failed, NoAccess, Expired }
 
 sealed interface HomeContent {
     data object Loading : HomeContent
@@ -56,3 +56,9 @@ sealed interface Problem {
         val code: String?,
     ) : Problem
 }
+
+/** Lo que la persona puede hacer en Inicio. */
+internal class HomeActions(
+    val onRetry: () -> Unit,
+    val onSignOut: () -> Unit,
+)

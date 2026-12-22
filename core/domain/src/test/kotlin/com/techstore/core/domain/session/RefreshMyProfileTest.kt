@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
@@ -22,17 +24,19 @@ class RefreshMyProfileTest {
         }
 
     @Test
-    fun `una cuenta sin acceso pierde la sesión del equipo`() =
+    fun `H1_E20 una cuenta sin acceso pierde la sesión y los datos del equipo`() =
         runTest {
             assertEquals(RefreshResult.NoAccess, refresh(RefreshResult.NoAccess))
             assertEquals(SessionState.SignedOut, sessions.state.first())
+            assertTrue(sessions.erased)
         }
 
     @Test
-    fun `una sesión que el servidor no reconoce se borra del equipo`() =
+    fun `una sesión que el servidor no reconoce termina, pero conserva los datos ocultos`() =
         runTest {
             assertEquals(RefreshResult.SignedOut, refresh(RefreshResult.SignedOut))
             assertEquals(SessionState.SignedOut, sessions.state.first())
+            assertFalse(sessions.erased)
         }
 
     @Test
@@ -54,6 +58,9 @@ class RefreshMyProfileTest {
     private class FakeSessions : SessionRepository {
         private var current = SessionState.SignedIn
         override val state get() = flowOf(current)
+        var erased = false
+
+        override fun isOver() = false
 
         override suspend fun signIn(): SignInResult {
             current = SessionState.SignedIn
@@ -62,6 +69,11 @@ class RefreshMyProfileTest {
 
         override suspend fun forget() {
             current = SessionState.SignedOut
+        }
+
+        override suspend fun signOut() {
+            forget()
+            erased = true
         }
     }
 }

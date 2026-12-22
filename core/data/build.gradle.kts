@@ -23,4 +23,7 @@ dependencies {
     testImplementation(libs.robolectric)
     // El ejecutor de Robolectric es de JUnit 4
     testRuntimeOnly(libs.junit.vintage)
+
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

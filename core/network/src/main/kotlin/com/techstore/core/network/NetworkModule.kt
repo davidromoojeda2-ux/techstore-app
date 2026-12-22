@@ -8,6 +8,7 @@ import com.techstore.core.network.auth.SessionInterceptor
 import com.techstore.core.network.auth.SignInFlow
 import com.techstore.core.network.generated.apis.MeApi
 import com.techstore.core.network.generated.infrastructure.ApiClient
+import com.techstore.core.security.SessionClock
 import com.techstore.core.security.TokenStore
 import dagger.Module
 import dagger.Provides
@@ -51,8 +52,9 @@ internal object NetworkModule {
         addresses: ServerAddresses,
         http: OkHttpClient,
         store: TokenStore,
+        clock: SessionClock,
         connection: DeviceConnection,
-    ) = SignInFlow(IdentityService(context, addresses.identity, http), store) { connection.isOnline }
+    ) = SignInFlow(IdentityService(context, addresses.identity, http), store, clock) { connection.isOnline }
 
     @Provides
     fun connection(device: DeviceConnection): Connection = device

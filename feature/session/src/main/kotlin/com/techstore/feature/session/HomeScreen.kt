@@ -1,6 +1,7 @@
 package com.techstore.feature.session
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,10 +15,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
+import com.techstore.core.designsystem.component.ButtonVariant
 import com.techstore.core.designsystem.component.DrawingRow
 import com.techstore.core.designsystem.component.EmptyState
 import com.techstore.core.designsystem.component.ErrorState
 import com.techstore.core.designsystem.component.LoadingState
+import com.techstore.core.designsystem.component.TechstoreButton
 import com.techstore.core.designsystem.component.TechstoreIcon
 import com.techstore.core.designsystem.theme.Spacing
 import com.techstore.core.designsystem.theme.TechstoreTheme
@@ -28,31 +31,39 @@ import java.time.Instant
 @Composable
 internal fun HomeScreen(
     content: HomeContent,
-    onRetry: () -> Unit,
+    actions: HomeActions,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.verticalScroll(rememberScrollState())) {
-        (content as? HomeContent.Ready)?.stale?.let { StaleNotice(it, onRetry) }
-        val title =
-            if (content is HomeContent.Ready) {
-                stringResource(R.string.home_greeting, content.profile.displayName)
-            } else {
-                stringResource(R.string.home_title)
-            }
-        Heading(title, MaterialTheme.typography.headlineLarge)
-        when (content) {
-            HomeContent.Loading -> {
-                LoadingState(stringResource(R.string.home_loading))
-            }
+    Column(modifier) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            (content as? HomeContent.Ready)?.stale?.let { StaleNotice(it, actions.onRetry) }
+            val title =
+                if (content is HomeContent.Ready) {
+                    stringResource(R.string.home_greeting, content.profile.displayName)
+                } else {
+                    stringResource(R.string.home_title)
+                }
+            Heading(title, MaterialTheme.typography.headlineLarge)
+            when (content) {
+                HomeContent.Loading -> {
+                    LoadingState(stringResource(R.string.home_loading))
+                }
 
-            is HomeContent.Ready -> {
-                Branches(content.profile.branches)
-            }
+                is HomeContent.Ready -> {
+                    Branches(content.profile.branches)
+                }
 
-            is HomeContent.Missing -> {
-                Missing(content.problem, onRetry)
+                is HomeContent.Missing -> {
+                    Missing(content.problem, actions.onRetry)
+                }
             }
         }
+        TechstoreButton(
+            text = stringResource(R.string.sign_out_action),
+            onClick = actions.onSignOut,
+            modifier = Modifier.fillMaxWidth().padding(Spacing.Xl),
+            variant = ButtonVariant.Secondary,
+        )
     }
 }
 
@@ -105,5 +116,5 @@ private fun Heading(
 private fun HomeScreenPreview() {
     val profile = MyProfile("Ana Torres", listOf(Branch("1", "Miraflores"), Branch("2", "San Isidro")))
     val stale = Stale(Instant.parse("2027-01-20T15:16:00Z"), Problem.Offline)
-    TechstoreTheme { HomeScreen(HomeContent.Ready(profile, stale), onRetry = {}) }
+    TechstoreTheme { HomeScreen(HomeContent.Ready(profile, stale), HomeActions({}, {})) }
 }

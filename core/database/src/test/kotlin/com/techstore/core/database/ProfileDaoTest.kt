@@ -72,6 +72,18 @@ class ProfileDaoTest {
             assertNull(saved("ana"))
         }
 
+    @Test
+    fun `al entrar otra persona no queda nada de la anterior`() =
+        runTest {
+            profiles.replace(ANA, listOf(BranchEntity("1", "Miraflores")))
+            profiles.keepOnly("ana")
+            assertEquals("Ana Torres" to listOf("Miraflores"), saved("ana"))
+            profiles.keepOnly("luis")
+            assertNull(saved("ana"))
+            profiles.replace(ANA, emptyList())
+            assertEquals("Ana Torres" to emptyList<String>(), saved("ana"))
+        }
+
     private companion object {
         val ANA = ProfileEntity("ana", "1", "Ana Torres", 1_000)
     }

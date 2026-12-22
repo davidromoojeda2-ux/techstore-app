@@ -10,6 +10,9 @@ import com.techstore.core.domain.session.SessionRepository
 import com.techstore.core.domain.session.SessionState
 import com.techstore.core.domain.session.SignInResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -24,7 +27,9 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.withIndex
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -39,6 +44,10 @@ class SessionViewModel
         private val current = MutableStateFlow<SessionUiState>(SessionUiState.Checking)
         val state: StateFlow<SessionUiState> = current.asStateFlow()
 
+        /** Inicio en pantalla y la actualización de sus datos, para cortarlos en el acto al terminar la sesión. */
+        private var home: Job? = null
+        private var refreshing: Job? = null
+        private var leaving: Job? = null
         private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
         init {
@@ -46,7 +55,11 @@ class SessionViewModel
                 sessions.state.collectLatest { session ->
                     when (session) {
                         SessionState.SignedIn -> {
-                            showHome()
+                            coroutineScope { home = launch { showHome() } }
+                        }
+
+                        SessionState.Expired -> {
+                            leave(Notice.Expired)
                         }
 
                         // Si ya está en el ingreso, conserva el aviso que se está mostrando
@@ -66,10 +79,54 @@ class SessionViewModel
             if (welcome == null || welcome.opening) return
             current.value = SessionUiState.Welcome(opening = true)
             viewModelScope.launch {
+                // Lo que se estaba borrando no puede tocar la sesión nueva
+                leaving?.join()
                 val result = sessions.signIn()
                 // Con sesión, la pantalla cambia sola al llegar el nuevo estado
                 if (result != SignInResult.SignedIn) current.value = SessionUiState.Welcome(noticeOf(result))
             }
+        }
+
+        fun signOut() {
+            if (current.value is SessionUiState.Home) leave(notice = null) { sessions.signOut() }
+        }
+
+        /** Mientras la app está en pantalla: al volver actualiza los datos y cada cierto tiempo revisa las 12 h. */
+        suspend fun whileVisible() {
+            if (isStillValid()) retry()
+            try {
+                while (true) {
+                    delay(LOOK_MILLIS)
+                    isStillValid()
+                }
+            } finally {
+                // Al salir anota la hora: si reinician el equipo, cuenta desde aquí
+                isStillValid()
+            }
+        }
+
+        private fun isStillValid(): Boolean {
+            if (current.value !is SessionUiState.Home) return false
+            val over = sessions.isOver()
+            if (over) leave(Notice.Expired) { sessions.forget() }
+            return !over
+        }
+
+        /** Oculta los datos ya mismo y después termina la sesión. */
+        private fun leave(
+            notice: Notice?,
+            finish: suspend () -> Unit = {},
+        ) {
+            val running = listOfNotNull(home, refreshing).onEach { it.cancel() }
+            current.value = SessionUiState.Welcome(notice)
+            leaving =
+                viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    // Salir de la app justo ahora no puede dejar la sesión sin borrar
+                    withContext(NonCancellable) {
+                        running.joinAll()
+                        finish()
+                    }
+                }
         }
 
         fun retry() {
@@ -112,9 +169,14 @@ class SessionViewModel
             viewModelScope
                 .async {
                     refreshMyProfile().also {
-                        if (it == RefreshResult.NoAccess) current.value = SessionUiState.Welcome(Notice.NoAccess)
+                        when (it) {
+                            RefreshResult.NoAccess -> current.value = SessionUiState.Welcome(Notice.NoAccess)
+                            RefreshResult.SignedOut -> current.value = SessionUiState.Welcome(Notice.Expired)
+                            else -> Unit
+                        }
                     }
-                }.await()
+                }.also { refreshing = it }
+                .await()
 
         private fun noticeOf(result: SignInResult): Notice? =
             when (result) {
@@ -126,5 +188,6 @@ class SessionViewModel
 
         private companion object {
             const val SLOW_MILLIS = 2_000L
+            const val LOOK_MILLIS = 30_000L
         }
     }

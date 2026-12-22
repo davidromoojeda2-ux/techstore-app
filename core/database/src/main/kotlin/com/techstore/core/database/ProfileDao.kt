@@ -28,6 +28,13 @@ abstract class ProfileDao {
         deleteProfile()
     }
 
+    /** Borra lo guardado si es de otra persona. */
+    @Transaction
+    open suspend fun keepOnly(sub: String) {
+        deleteBranchesUnlessOf(sub)
+        deleteProfileUnlessOf(sub)
+    }
+
     @Insert
     protected abstract suspend fun insert(profile: ProfileEntity)
 
@@ -36,6 +43,12 @@ abstract class ProfileDao {
 
     @Query("DELETE FROM profile")
     protected abstract suspend fun deleteProfile()
+
+    @Query("DELETE FROM branch WHERE NOT EXISTS (SELECT 1 FROM profile WHERE sub = :sub)")
+    protected abstract suspend fun deleteBranchesUnlessOf(sub: String)
+
+    @Query("DELETE FROM profile WHERE sub <> :sub")
+    protected abstract suspend fun deleteProfileUnlessOf(sub: String)
 
     @Query("DELETE FROM branch")
     protected abstract suspend fun deleteBranches()

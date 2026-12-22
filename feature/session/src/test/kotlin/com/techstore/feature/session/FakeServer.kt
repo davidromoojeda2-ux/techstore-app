@@ -46,8 +46,23 @@ internal class FakeServer(
         return signInResult.await().also { if (it == SignInResult.SignedIn) current.value = SessionState.SignedIn }
     }
 
+    /** Ya pasaron las 12 h. */
+    var over = false
+    var looks = 0
+    var erased = false
+    var erasing = CompletableDeferred(Unit)
+
+    override fun isOver() = over.also { looks++ }
+
     override suspend fun forget() {
         current.value = SessionState.SignedOut
+    }
+
+    override suspend fun signOut() {
+        erasing.await()
+        saved.value = null
+        erased = true
+        forget()
     }
 
     override suspend fun refresh(): RefreshResult {

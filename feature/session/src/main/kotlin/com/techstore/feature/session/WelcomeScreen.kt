@@ -87,6 +87,10 @@ private fun textsOf(notice: Notice?) =
             WelcomeTexts(R.string.failed_heading, R.string.failed_message, R.string.sign_in_again_action)
         }
 
+        Notice.Expired -> {
+            WelcomeTexts(R.string.expired_heading, R.string.expired_message, R.string.sign_in_again_action)
+        }
+
         Notice.NoAccess -> {
             WelcomeTexts(R.string.no_access_heading, R.string.no_access_message, R.string.other_account_action)
         }

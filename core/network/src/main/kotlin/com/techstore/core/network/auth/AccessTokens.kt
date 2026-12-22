@@ -68,11 +68,10 @@ internal class AccessTokens(
         }
         if (!response.isSuccessful) throw IOException("La renovación respondió ${response.code}")
         val renewal = parse<Renewal>(body)
-        return SessionTokens(
+        return previous.copy(
             accessToken = renewal.accessToken,
             refreshToken = renewal.refreshToken,
             expiresAtMillis = now() + renewal.expiresInSeconds * MILLIS,
-            tokenEndpoint = previous.tokenEndpoint,
         )
     }
 

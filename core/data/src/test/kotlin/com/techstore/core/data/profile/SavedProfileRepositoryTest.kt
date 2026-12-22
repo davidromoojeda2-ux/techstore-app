@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.techstore.core.data.FakeTokens
+import com.techstore.core.database.LocalDatabase
 import com.techstore.core.database.TechstoreDatabase
 import com.techstore.core.domain.session.Branch
 import com.techstore.core.domain.session.MyProfile
@@ -11,12 +13,14 @@ import com.techstore.core.domain.session.RefreshResult
 import com.techstore.core.domain.session.SavedProfile
 import com.techstore.core.network.generated.apis.MeApi
 import com.techstore.core.network.generated.infrastructure.ApiClient
-import com.techstore.core.security.SessionTokens
-import com.techstore.core.security.TokenStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -25,13 +29,13 @@ import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
 import java.time.Instant
-import java.util.Base64
 
 @RunWith(AndroidJUnit4::class)
 class SavedProfileRepositoryTest {
@@ -64,7 +68,7 @@ class SavedProfileRepositoryTest {
 
     private fun repository(open: () -> TechstoreDatabase = { database }): SavedProfileRepository {
         val api = ApiClient(server.url("/").toString(), OkHttpClient.Builder()).createService(MeApi::class.java)
-        return SavedProfileRepository(ProfileServer(api), tokens, { open() }) { now }
+        return SavedProfileRepository(ProfileServer(api), tokens, LocalDatabase({ open() }, {})) { now }
     }
 
     private fun answer(
@@ -74,14 +78,6 @@ class SavedProfileRepositoryTest {
         val list = branches.withIndex().joinToString { (i, branch) -> """{"id":"$ID${i + 1}","name":"$branch"}""" }
         val body = """{"userId":"${ID}9","displayName":"$name","branches":[$list]}"""
         response = MockResponse(200, headersOf("Content-Type", "application/json"), body)
-    }
-
-    private fun refuse(
-        status: Int,
-        code: String,
-    ) {
-        val body = """{"type":"about:blank","title":"x","status":$status,"code":"$code","traceId":"4bf92f35"}"""
-        response = MockResponse(status, headersOf("Content-Type", "application/json"), body)
     }
 
     @Test
@@ -145,12 +141,41 @@ class SavedProfileRepositoryTest {
         }
 
     @Test
-    fun `quien pierde el acceso pierde también los datos guardados`() =
+    fun `los datos de la persona anterior se borran antes de mostrar nada`() =
         runTest {
             answer("Ana Torres", "Miraflores")
             repository().refresh()
-            refuse(403, "NO_ACCESS")
-            assertEquals(RefreshResult.NoAccess, repository().refresh())
+            tokens.enter("luis")
+            assertNull(repository().saved.first())
+            tokens.enter("ana")
+            assertNull(repository().saved.first())
+        }
+
+    @Test
+    fun `borrar la base con Inicio abierto no cierra la app`() =
+        runTest {
+            answer("Ana Torres", "Miraflores")
+            repository().refresh()
+            val shown = CompletableDeferred<Unit>()
+            val home = backgroundScope.launch { repository().saved.collect { if (it != null) shown.complete(Unit) } }
+            shown.await()
+            tokens.clear()
+            withContext(Dispatchers.IO) {
+                database.close()
+                delay(300)
+            }
+            assertFalse(home.isCancelled)
+        }
+
+    @Test
+    fun `una respuesta que llega después de cerrar sesión no se guarda`() =
+        runTest {
+            answer("Ana Torres", "Miraflores")
+            beforeAnswer = tokens::clear
+            var opened = 0
+            assertEquals(RefreshResult.Failed(null), repository { database.also { opened++ } }.refresh())
+            assertEquals("No crea otra base vacía", 0, opened)
+            tokens.enter("ana")
             assertNull(repository().saved.first())
         }
 
@@ -161,8 +186,6 @@ class SavedProfileRepositoryTest {
             val broken = repository { throw IOException("sin espacio") }
             assertNull(broken.saved.first())
             assertEquals(RefreshResult.Failed(null), broken.refresh())
-            refuse(403, "NO_ACCESS")
-            assertEquals(RefreshResult.NoAccess, broken.refresh())
         }
 
     @Test
@@ -180,37 +203,6 @@ class SavedProfileRepositoryTest {
                     .profile.displayName,
             )
         }
-
-    private class FakeTokens(
-        sub: String,
-    ) : TokenStore {
-        private var current: SessionTokens? = null
-        override val signedIn get() = flowOf(current != null)
-
-        init {
-            enter(sub)
-        }
-
-        fun enter(sub: String) {
-            val claims = Base64.getUrlEncoder().encodeToString("""{"sub":"$sub"}""".toByteArray())
-            save(SessionTokens("e30.$claims.firma", "renovacion", 0, "https://ejemplo"))
-        }
-
-        override fun read() = current
-
-        override fun save(tokens: SessionTokens) {
-            current = tokens
-        }
-
-        override fun replace(
-            previous: SessionTokens,
-            next: SessionTokens?,
-        ) = true
-
-        override fun clear() {
-            current = null
-        }
-    }
 
     private companion object {
         const val ID = "01940000-0000-7000-8000-00000000010"

@@ -16,6 +16,9 @@ data class SessionTokens(
     val expiresAtMillis: Long,
     /** Dirección donde se renuevan, leída al ingresar. */
     val tokenEndpoint: String,
+    /** Dice a Keycloak qué sesión cerrar. */
+    val idToken: String? = null,
+    val endSessionEndpoint: String? = null,
 ) {
     /** `sub` de Keycloak: de quién es la sesión. No se verifica aquí; de eso se encarga el servidor. */
     val subject: String?

@@ -92,6 +92,10 @@ internal class IdentityService(
                 tokenEndpoint =
                     response.request.configuration.tokenEndpoint
                         .toString(),
+                idToken = tokens.idToken,
+                endSessionEndpoint =
+                    response.request.configuration.endSessionEndpoint
+                        ?.toString(),
             )
         } finally {
             service.dispose()

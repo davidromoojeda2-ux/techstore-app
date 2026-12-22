@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core:domain"))
     api(libs.coroutines.core)
     implementation(libs.serialization.json)
 
