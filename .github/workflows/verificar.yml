@@ -86,6 +86,8 @@ jobs:
         with:
           api-level: 29
           arch: x86_64
+          # Por defecto pide 7,4 GB libres y a la máquina le quedan 5,5 después de compilar: el emulador no enciende
+          disk-size: 2048M
           disable-animations: true
           script: ./gradlew --no-daemon connectedDebugAndroidTest :app:connectedLocalDebugAndroidTest :app:connectedStagingDebugAndroidTest
       # Gradle termina bien aunque no corra ninguna prueba o un módulo no llegue a correr (testRunFailed)
