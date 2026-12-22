@@ -68,6 +68,11 @@ jobs:
           cache: gradle
       - name: SDK de Android 37
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"'
+      # El emulador necesita 7,4 GB libres y no acepta menos; tras compilar quedaban 5,5. La app no usa .NET, Haskell ni el NDK
+      - name: Liberar espacio en disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc "$ANDROID_HOME/ndk"
+          df -h /
       # Se compila antes de encender el emulador, para que no compitan por la memoria
       - name: Compilar las pruebas de equipo
         timeout-minutes: 20
@@ -78,6 +83,12 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # Sin espacio el emulador se cierra al instante y la acción lo espera 10 minutos: mejor fallar aquí con el motivo
+      - name: Comprobar que cabe el emulador
+        run: |
+          libres=$(df --output=avail -BM / | tail -1 | tr -dc 0-9)
+          echo "Libres: $libres MB"
+          [ "$libres" -ge 9000 ] || { echo "::error::Faltan MB para el emulador: hay $libres y se piden 9000"; exit 1; }
       # connectedDebugAndroidTest no incluye :app, que tiene dos variantes.
       # Android 10 (API 29) es el más antiguo que admite la app: minSdk en gradle/libs.versions.toml
       - name: Pruebas en un emulador con Android 10
@@ -86,8 +97,6 @@ jobs:
         with:
           api-level: 29
           arch: x86_64
-          # Por defecto pide 7,4 GB libres y a la máquina le quedan 5,5 después de compilar: el emulador no enciende
-          disk-size: 2048M
           disable-animations: true
           script: ./gradlew --no-daemon connectedDebugAndroidTest :app:connectedLocalDebugAndroidTest :app:connectedStagingDebugAndroidTest
       # Gradle termina bien aunque no corra ninguna prueba o un módulo no llegue a correr (testRunFailed)
