@@ -2,8 +2,16 @@ import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
 plugins {
     id("techstore.android.library")
+    id("techstore.android.hilt")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("org.openapi.generator")
+}
+
+android {
+    // El manifiesto de AppAuth la pide. Es la del regreso registrado en Keycloak
+    defaultConfig.manifestPlaceholders["appAuthRedirectScheme"] = "com.techstore.app"
+    // Robolectric da Uri e Intent sin emulador
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 // Cliente generado desde contrato/, que es una copia de la base y no se edita a mano (ADR-019)
@@ -33,6 +41,11 @@ androidComponents.onVariants { variant ->
 }
 
 dependencies {
+    implementation(project(":core:domain"))
+    implementation(project(":core:security"))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.compose)
+    implementation(libs.appauth)
     api(libs.retrofit)
     api(libs.okhttp)
     implementation(libs.okhttp.logging)
@@ -42,4 +55,8 @@ dependencies {
 
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.androidx.test.junit)
+    testImplementation(libs.robolectric)
+    // El ejecutor de Robolectric es de JUnit 4
+    testRuntimeOnly(libs.junit.vintage)
 }
