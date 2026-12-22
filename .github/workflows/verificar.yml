@@ -37,10 +37,11 @@ jobs:
       # Desde la API 37 el paquete lleva la versión menor: android-37.0, no android-37
       - name: SDK de Android 37
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"'
-      - name: Pruebas, ktlint y Detekt
+      # check: pruebas, ktlint, Detekt, Android Lint, duplicación, cobertura del dominio y límites de módulo (RNF-24)
+      - name: Pruebas y puertas de calidad
         # Menor que el del trabajo: un paso vencido cuenta como falla y avisa; un trabajo vencido, como cancelado
         timeout-minutes: 30
-        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest ktlintCheck detekt
+        run: ./gradlew --no-daemon --stacktrace check
       - name: APK de depuración
         timeout-minutes: 15
         run: ./gradlew --no-daemon assembleDebug
@@ -50,6 +51,57 @@ jobs:
         with:
           name: informes-app
           path: "**/build/reports/"
+          retention-days: 7
+
+  equipo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+      - name: SDK de Android 37
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"'
+      # Se compila antes de encender el emulador, para que no compitan por la memoria
+      - name: Compilar las pruebas de equipo
+        timeout-minutes: 20
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest :app:assembleLocalDebugAndroidTest :app:assembleStagingDebugAndroidTest
+      # Sin este permiso el emulador corre sin aceleración y no termina a tiempo
+      - name: Permitir KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # connectedDebugAndroidTest no incluye :app, que tiene dos variantes.
+      # Android 10 (API 29) es el más antiguo que admite la app: minSdk en gradle/libs.versions.toml
+      - name: Pruebas en un emulador con Android 10
+        timeout-minutes: 15
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 29
+          arch: x86_64
+          disable-animations: true
+          script: ./gradlew --no-daemon connectedDebugAndroidTest :app:connectedLocalDebugAndroidTest :app:connectedStagingDebugAndroidTest
+      # Gradle termina bien aunque no corra ninguna prueba o un módulo no llegue a correr (testRunFailed)
+      - name: Comprobar que corrieron
+        shell: bash
+        run: |
+          find . -path '*/androidTest-results/connected/*' -name 'TEST-*.xml' -exec grep -h '<testcase' {} + > "$RUNNER_TEMP/pruebas.txt" || true
+          echo "Pruebas de equipo: $(wc -l < "$RUNNER_TEMP/pruebas.txt")"
+          [ -s "$RUNNER_TEMP/pruebas.txt" ] || { echo "::error::No corrió ninguna prueba de equipo"; exit 1; }
+          if grep testRunFailed "$RUNNER_TEMP/pruebas.txt"; then echo "::error::Un módulo no llegó a correr sus pruebas"; exit 1; fi
+      - name: Guardar los informes de la falla
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: informes-equipo
+          path: "**/build/reports/androidTests/"
           retention-days: 7
 
   seguridad:
@@ -119,7 +171,7 @@ jobs:
   verificar:
     # Con always(): un trabajo omitido contaría como aprobado
     if: ${{ always() }}
-    needs: [app, seguridad]
+    needs: [app, equipo, seguridad]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
