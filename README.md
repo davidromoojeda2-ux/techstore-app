@@ -21,6 +21,35 @@ Necesitas JDK 25 y el SDK de Android 37 (`ANDROID_HOME`). En Windows usa `gradle
 | Pruebas en un equipo o emulador | `./gradlew :app:connectedLocalDebugAndroidTest :app:connectedStagingDebugAndroidTest` |
 | Corregir el formato | `./gradlew ktlintFormat` |
 
+## Usar la app con el servidor de tu equipo
+1. Inicia Keycloak, las bases y el servidor con los pasos 1 a 3 de `docs/manual-comandos.md`, en la carpeta de la base.
+2. Enciende el emulador o conecta un celular con la depuración USB activada.
+3. Conecta los dos puertos. El equipo Android llega así al `localhost` de tu PC. Repítelo cada vez que lo enciendas o lo conectes:
+
+   ```powershell
+   adb reverse tcp:8080 tcp:8080
+   ```
+
+   ```powershell
+   adb reverse tcp:18080 tcp:18080
+   ```
+
+4. Instala la app desde `mobile/`:
+
+   ```powershell
+   .\gradlew.bat :app:installLocalDebug
+   ```
+
+5. Abre Tech Solutions y toca «Iniciar sesión». Las cuentas de prueba están en `infra/keycloak/README.md`, en la base.
+
+| Qué ves | Qué hacer |
+|---|---|
+| «No se puede entrar ahora» | Keycloak está apagado o falta el puerto 18080 |
+| «El sistema no responde» | El servidor está apagado o falta el puerto 8080 |
+| «Cierra la sesión anterior» | Quedó abierta la de alguien en ese navegador. Toca «Cerrar sesión» y entra con tu cuenta |
+| «No pudiste entrar» después de escribir bien tu contraseña | Revisa la hora del equipo: con más de 10 minutos de diferencia no deja entrar |
+
+## Detalles
 - **Variantes:** `local` usa el servidor de tu equipo y es la única que permite tráfico sin cifrar, solo a `localhost`. `staging` exige HTTPS.
 - **Contrato:** para actualizarlo, copia `contracts/openapi/mobile-api.yaml` de la base a `contrato/`. El cliente se genera solo al compilar.
 - **Componentes:** el tema y las piezas compartidas están en `:core:designsystem`. Sus pruebas corren sin emulador, con Robolectric; la primera vez descarga la imagen de Android que usa.
