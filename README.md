@@ -18,7 +18,7 @@ Necesitas JDK 25 y el SDK de Android 37 (`ANDROID_HOME`). En Windows usa `gradle
 | Pruebas, formato y análisis | `./gradlew testDebugUnitTest ktlintCheck detekt` |
 | Todas las puertas de calidad (lint, límites, cobertura, duplicación) | `./gradlew check` |
 | Instalar en un equipo o emulador | `./gradlew :app:installLocalDebug` |
-| Pruebas en un equipo o emulador | `./gradlew :app:connectedLocalDebugAndroidTest :app:connectedStagingDebugAndroidTest` |
+| Pruebas en un equipo o emulador | `./gradlew :app:connectedLocalDebugAndroidTest :app:connectedStagingDebugAndroidTest :core:security:connectedDebugAndroidTest` |
 | Corregir el formato | `./gradlew ktlintFormat` |
 
 ## Usar la app con el servidor de tu equipo
