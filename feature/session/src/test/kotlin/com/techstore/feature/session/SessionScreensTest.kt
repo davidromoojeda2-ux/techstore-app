@@ -24,10 +24,17 @@ class SessionScreensTest {
 
     private var signIns = 0
     private var retries = 0
+    private var signOuts = 0
 
     private fun show(state: SessionUiState) =
         compose.setContent {
-            TechstoreTheme { SessionScreen(state, onSignIn = { signIns++ }, onRetry = { retries++ }) }
+            TechstoreTheme {
+                SessionScreen(
+                    state,
+                    HomeActions(onRetry = { retries++ }, onSignOut = { signOuts++ }),
+                    onSignIn = { signIns++ },
+                )
+            }
         }
 
     private fun home(content: HomeContent) = show(SessionUiState.Home(content))
@@ -68,6 +75,29 @@ class SessionScreensTest {
         text("Tu cuenta no tiene acceso").assertIsDisplayed()
         text("Entrar con otra cuenta").performClick()
         assertEquals(1, signIns)
+    }
+
+    @Test
+    fun `H1_E17 una sesión vencida lo explica y deja volver a entrar`() {
+        show(SessionUiState.Welcome(Notice.Expired))
+        text("Cerramos tu sesión").assertIsDisplayed()
+        text("Por seguridad, entra otra vez con tu usuario.").assertIsDisplayed()
+        text("Volver a entrar").performClick()
+        assertEquals(1, signIns)
+    }
+
+    @Test
+    fun `H1_E14 Inicio deja cerrar la sesión`() {
+        home(HomeContent.Ready(ANA))
+        text("Cerrar sesión").performClick()
+        assertEquals(1, signOuts)
+    }
+
+    @Test
+    fun `H1_E15 sin conexión y sin datos también se puede cerrar`() {
+        home(HomeContent.Missing(Problem.Offline))
+        text("Cerrar sesión").performClick()
+        assertEquals(1, signOuts)
     }
 
     @Test

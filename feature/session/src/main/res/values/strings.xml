@@ -17,6 +17,9 @@
     <string name="failed_message">El ingreso no se completó. Vuelve a intentarlo.</string>
     <string name="no_access_heading">Tu cuenta no tiene acceso</string>
     <string name="no_access_message">Pide al administrador que la active.</string>
+    <string name="expired_heading">Cerramos tu sesión</string>
+    <string name="expired_message">Por seguridad, entra otra vez con tu usuario.</string>
+    <string name="sign_out_action">Cerrar sesión</string>
     <string name="retry_action">Reintentar</string>
     <string name="sign_in_again_action">Volver a entrar</string>
     <string name="other_account_action">Entrar con otra cuenta</string>

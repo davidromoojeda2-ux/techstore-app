@@ -9,11 +9,23 @@ interface SessionRepository {
     /** Abre la página de ingreso y espera a que la persona termine o la cierre. */
     suspend fun signIn(): SignInResult
 
-    /** Borra la sesión guardada en el equipo. */
+    /** Si ya pasaron las 12 h o alguien atrasó el reloj (H1-E17). Responde al instante. */
+    fun isOver(): Boolean
+
+    /** Termina la sesión en este equipo. Los datos quedan guardados y ocultos hasta que ingrese la misma persona. */
     suspend fun forget()
+
+    /** Borra del equipo la sesión y los datos, con o sin conexión (H1-E14, H1-E15). */
+    suspend fun signOut()
 }
 
-enum class SessionState { SignedOut, SignedIn }
+enum class SessionState {
+    SignedOut,
+    SignedIn,
+
+    /** Había una sesión, pero ya venció. */
+    Expired,
+}
 
 enum class SignInResult {
     SignedIn,

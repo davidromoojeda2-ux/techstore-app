@@ -4,10 +4,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.techstore.core.designsystem.component.LoadingState
 import com.techstore.core.designsystem.theme.Spacing
@@ -16,14 +20,18 @@ import com.techstore.core.designsystem.theme.Spacing
 @Composable
 fun SessionRoute(viewModel: SessionViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SessionScreen(state, onSignIn = viewModel::signIn, onRetry = viewModel::retry)
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, viewModel) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.whileVisible() }
+    }
+    SessionScreen(state, HomeActions(viewModel::retry, viewModel::signOut), onSignIn = viewModel::signIn)
 }
 
 @Composable
 internal fun SessionScreen(
     state: SessionUiState,
+    home: HomeActions,
     onSignIn: () -> Unit,
-    onRetry: () -> Unit,
 ) {
     val modifier = Modifier.fillMaxSize().safeDrawingPadding()
     when (state) {
@@ -36,7 +44,7 @@ internal fun SessionScreen(
         }
 
         is SessionUiState.Home -> {
-            HomeScreen(state.content, onRetry, modifier)
+            HomeScreen(state.content, home, modifier)
         }
     }
 }

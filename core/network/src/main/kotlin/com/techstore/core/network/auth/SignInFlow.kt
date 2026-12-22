@@ -2,6 +2,7 @@ package com.techstore.core.network.auth
 
 import android.content.Intent
 import com.techstore.core.domain.session.SignInResult
+import com.techstore.core.security.SessionClock
 import com.techstore.core.security.TokenStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,13 +30,14 @@ internal sealed interface SignInStep {
 }
 
 /**
- * Pasos del ingreso: cerrar la sesión anterior del navegador, pedir la contraseña y guardar los tokens.
+ * Pasos del ingreso: cerrar la sesión anterior del navegador, pedir la contraseña y guardar la sesión.
  *
  * No guarda nada entre pasos. Android puede cerrar la app mientras la persona escribe su contraseña.
  */
 internal class SignInFlow(
     private val identity: IdentityService,
     private val store: TokenStore,
+    private val clock: SessionClock,
     private val isOnline: () -> Boolean,
 ) {
     suspend fun begin(): SignInStep =
@@ -54,7 +56,11 @@ internal class SignInFlow(
         val response = data?.let(AuthorizationResponse::fromIntent) ?: return failure(data)
         return try {
             val tokens = identity.exchange(response)
-            withContext(Dispatchers.IO) { store.save(tokens) }
+            withContext(Dispatchers.IO) {
+                // Primero las marcas: al guardar los tokens la app ya muestra Inicio
+                clock.start()
+                store.save(tokens)
+            }
             SignInResult.SignedIn
         } catch (e: AuthorizationException) {
             resultOf(e)

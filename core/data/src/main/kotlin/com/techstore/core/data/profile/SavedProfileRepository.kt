@@ -2,16 +2,16 @@ package com.techstore.core.data.profile
 
 import android.database.SQLException
 import com.techstore.core.database.BranchEntity
+import com.techstore.core.database.LocalDatabase
 import com.techstore.core.database.ProfileDao
 import com.techstore.core.database.ProfileEntity
-import com.techstore.core.database.TechstoreDatabase
 import com.techstore.core.domain.session.Branch
 import com.techstore.core.domain.session.MyProfile
 import com.techstore.core.domain.session.ProfileRepository
 import com.techstore.core.domain.session.RefreshResult
 import com.techstore.core.domain.session.SavedProfile
 import com.techstore.core.security.TokenStore
-import dagger.Lazy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -34,13 +34,13 @@ import com.techstore.core.network.generated.models.MyProfile as ProfileDto
 internal class SavedProfileRepository(
     private val server: ProfileServer,
     private val tokens: TokenStore,
-    private val database: Lazy<TechstoreDatabase>,
+    private val database: LocalDatabase,
     private val now: () -> Instant,
 ) : ProfileRepository {
     override val saved: Flow<SavedProfile?> =
         flow {
             val sub = tokens.read()?.subject
-            emitAll(if (sub == null) flowOf(null) else profiles().observe(sub).map(::read))
+            emitAll(if (sub == null) flowOf(null) else mine(sub).map(::read))
         }.retryWhen { cause, _ ->
             cause.isFromStorage().also {
                 if (it) {
@@ -55,9 +55,7 @@ internal class SavedProfileRepository(
             val sub = tokens.read()?.subject
             when (val fetched = server.fetch()) {
                 is Fetched.Profile -> {
-                    // Si mientras tanto ingresó otra persona, estos datos ya no son de quien tiene la sesión
-                    val current = tokens.read()?.subject
-                    if (sub != null && sub == current && store { save(sub, fetched.value) }) {
+                    if (sub != null && store(sub, fetched.value)) {
                         RefreshResult.Updated
                     } else {
                         RefreshResult.Failed(code = null)
@@ -65,19 +63,24 @@ internal class SavedProfileRepository(
                 }
 
                 is Fetched.Nothing -> {
-                    if (fetched.reason == RefreshResult.NoAccess) store { clear() }
                     fetched.reason
                 }
             }
         }
 
-    private fun profiles() = database.get().profiles()
+    /** Lo guardado por otra persona se borra antes de mostrar nada. */
+    private suspend fun mine(sub: String) =
+        database.use { profiles ->
+            if (isSignedIn(sub)) profiles().apply { keepOnly(sub) }.observe(sub) else flowOf(emptyMap())
+        }
 
-    /** False si el equipo no pudo guardar, por ejemplo por falta de espacio. */
-    private suspend fun store(action: suspend ProfileDao.() -> Unit): Boolean =
+    /** False si el equipo no pudo guardar, por ejemplo por falta de espacio, o si [sub] ya no tiene la sesión. */
+    private suspend fun store(
+        sub: String,
+        profile: ProfileDto,
+    ): Boolean =
         try {
-            profiles().action()
-            true
+            database.use { profiles -> isSignedIn(sub).also { if (it) profiles().save(sub, profile) } }
         } catch (_: SQLException) {
             false
         } catch (_: IOException) {
@@ -100,7 +103,11 @@ internal class SavedProfileRepository(
             )
         }
 
-    private fun Throwable.isFromStorage() = this is SQLException || this is IOException
+    private fun isSignedIn(sub: String) = tokens.read()?.subject == sub
+
+    // Room lanza IllegalStateException si la base se borra mientras se lee. Una cancelación también lo es, y no cuenta
+    private fun Throwable.isFromStorage() =
+        this is SQLException || this is IOException || (this is IllegalStateException && this !is CancellationException)
 
     private companion object {
         const val REOPEN_MILLIS = 5_000L
