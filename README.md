@@ -21,7 +21,7 @@ Necesitas JDK 25 y el SDK de Android 37 (`ANDROID_HOME`). En Windows usa `gradle
 | Pruebas en un equipo o emulador | `./gradlew connectedDebugAndroidTest :app:connectedLocalDebugAndroidTest :app:connectedStagingDebugAndroidTest` |
 | Corregir el formato | `./gradlew ktlintFormat` |
 
-Cada PR corre `./gradlew check` y las pruebas de equipo en un emulador con Android 10, el más antiguo que admite la app ([`verificar.yml`](.github/workflows/verificar.yml)).
+Cada PR corre `./gradlew check` y las pruebas de equipo en un emulador con Android 10, el más antiguo que admite la app ([`verificar.yml`](.github/workflows/verificar.yml)). Cada trabajo reutiliza las librerías que ya descargó; el paso «Qué hubo que descargar» dice cuánto volvió a bajar.
 
 ## Usar la app con el servidor de tu equipo
 1. Inicia Keycloak, las bases y el servidor con los pasos 1 a 3 de `docs/manual-comandos.md`, en la carpeta de la base.
