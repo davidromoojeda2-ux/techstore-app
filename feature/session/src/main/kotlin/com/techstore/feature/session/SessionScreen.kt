@@ -33,6 +33,7 @@ internal fun SessionScreen(
     home: HomeActions,
     onSignIn: () -> Unit,
 ) {
+    // Inicio llega hasta los bordes: su encabezado pasa por detrás de la barra de estado
     val modifier = Modifier.fillMaxSize().safeDrawingPadding()
     when (state) {
         SessionUiState.Checking -> {
@@ -44,7 +45,7 @@ internal fun SessionScreen(
         }
 
         is SessionUiState.Home -> {
-            HomeScreen(state.content, home, modifier)
+            HomeScreen(state.content, home)
         }
     }
 }

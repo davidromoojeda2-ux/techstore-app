@@ -21,38 +21,6 @@ vulnerabilities:
     statement: >-
       Solo herramientas de build, no entran en el APK: la versión vulnerable de com.google.guava:guava la traen Android Lint (androidLintTool), los procesadores KSP y Hilt y los plugins de Gradle de build-logic;
       ninguna variante de la app (debug o release RuntimeClasspath) la incluye. Se corrige en 33.7.2-android.
-  - id: CVE-2026-8763
-    paths:
-      - app/gradle.lockfile
-      - build-logic/gradle.lockfile
-      - core/data/gradle.lockfile
-      - core/database/gradle.lockfile
-      - core/designsystem/gradle.lockfile
-      - core/network/gradle.lockfile
-      - core/security/gradle.lockfile
-      - feature/session/gradle.lockfile
-    purls:
-      - pkg:maven/org.bouncycastle/bcprov-jdk18on@1.80.2
-    expired_at: 2027-03-31
-    statement: >-
-      Solo herramientas de build, no entran en el APK: la versión vulnerable de org.bouncycastle:bcprov-jdk18on la traen Android Lint (androidLintTool) y los plugins de Gradle de build-logic;
-      ninguna variante de la app (debug o release RuntimeClasspath) la incluye. Se corrige en 1.85.
-  - id: CVE-2026-13506
-    paths:
-      - app/gradle.lockfile
-      - build-logic/gradle.lockfile
-      - core/data/gradle.lockfile
-      - core/database/gradle.lockfile
-      - core/designsystem/gradle.lockfile
-      - core/network/gradle.lockfile
-      - core/security/gradle.lockfile
-      - feature/session/gradle.lockfile
-    purls:
-      - pkg:maven/org.bouncycastle/bcprov-jdk18on@1.80.2
-    expired_at: 2027-03-31
-    statement: >-
-      Solo herramientas de build, no entran en el APK: la versión vulnerable de org.bouncycastle:bcprov-jdk18on la traen Android Lint (androidLintTool) y los plugins de Gradle de build-logic;
-      ninguna variante de la app (debug o release RuntimeClasspath) la incluye. Se corrige en 1.85.
   - id: CVE-2026-55760
     paths:
       - build-logic/gradle.lockfile
