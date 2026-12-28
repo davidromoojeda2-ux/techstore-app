@@ -3,6 +3,8 @@
 *.sh text eol=lf
 gradlew text eol=lf
 *.bat text eol=crlf
+# Cada rama agrega su línea: se conservan las dos
+CHANGELOG.md merge=union
 
 # Binarios
 *.png binary

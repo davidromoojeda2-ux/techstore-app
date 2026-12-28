@@ -25,7 +25,13 @@ import com.techstore.core.designsystem.theme.TechstoreTheme
 private val MinHeight = 56.dp
 private const val DISABLED_ALPHA = 0.45f
 
-enum class ButtonVariant { Primary, Secondary }
+enum class ButtonVariant {
+    Primary,
+
+    /** El principal cuando cobra, paga o entrega dinero. */
+    Pay,
+    Secondary,
+}
 
 /** Botón en forma de píldora. Solo uno principal por pantalla (docs/04). */
 @Composable
@@ -42,6 +48,7 @@ fun TechstoreButton(
     val (container, content) =
         when {
             variant == ButtonVariant.Secondary -> scheme.secondaryContainer to scheme.onSecondaryContainer
+            variant == ButtonVariant.Pay -> TechstoreColors.Settled.run { container to content }
             pressed -> TechstoreColors.PrimaryPressed to scheme.onPrimary
             else -> scheme.primary to scheme.onPrimary
         }
@@ -64,6 +71,7 @@ private fun TechstoreButtonPreview() {
     TechstoreTheme {
         Column {
             TechstoreButton("Iniciar sesión", onClick = {})
+            TechstoreButton("Cobrar S/ 120.00", onClick = {}, variant = ButtonVariant.Pay)
             TechstoreButton("Cerrar sesión", onClick = {}, variant = ButtonVariant.Secondary)
             TechstoreButton("Guardar", onClick = {}, enabled = false)
         }

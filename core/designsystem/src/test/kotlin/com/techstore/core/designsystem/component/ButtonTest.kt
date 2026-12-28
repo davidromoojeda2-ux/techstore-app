@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.techstore.core.designsystem.theme.TechstoreColors
 import com.techstore.core.designsystem.theme.TechstoreTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -24,10 +25,16 @@ class ButtonTest {
 
     private var clicks = 0
 
-    private fun show(enabled: Boolean = true) =
-        compose.setContent {
-            TechstoreTheme { TechstoreButton("Iniciar sesión", onClick = { clicks++ }, enabled = enabled) }
+    private fun show(
+        enabled: Boolean = true,
+        variant: ButtonVariant = ButtonVariant.Primary,
+    ) = compose.setContent {
+        TechstoreTheme {
+            TechstoreButton("Iniciar sesión", onClick = { clicks++ }, variant = variant, enabled = enabled)
         }
+    }
+
+    private fun color() = compose.onNodeWithText("Iniciar sesión").drawing().at(x = 6.dp, y = 28.dp)
 
     @Test
     fun `avisa del toque y TalkBack lo lee como botón`() {
@@ -43,6 +50,18 @@ class ButtonTest {
     fun `mide 48 dp o más`() {
         show()
         compose.onNodeWithText("Iniciar sesión").assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `solo el que cobra o paga va en verde`() {
+        show(variant = ButtonVariant.Pay)
+        assertEquals(TechstoreColors.Settled.container, color())
+    }
+
+    @Test
+    fun `la acción principal va en grafito`() {
+        show()
+        assertEquals(TechstoreColors.Header.container, color())
     }
 
     @Test
