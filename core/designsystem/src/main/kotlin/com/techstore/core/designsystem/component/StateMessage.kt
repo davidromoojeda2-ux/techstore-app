@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.techstore.core.designsystem.theme.Spacing
+import com.techstore.core.designsystem.theme.TechstoreColors
 import com.techstore.core.designsystem.theme.TechstoreTheme
 
 private val DrawingSize = 112.dp
@@ -51,24 +52,21 @@ internal fun StateMessage(
     failure: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val drawing = if (failure) TechstoreColors.Past else TechstoreColors.Normal
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.Xl, vertical = Spacing.Xxxl),
         verticalArrangement = Arrangement.spacedBy(Spacing.Md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier =
-                Modifier
-                    .size(DrawingSize)
-                    .background(if (failure) scheme.errorContainer else scheme.primaryContainer, CircleShape),
+            modifier = Modifier.size(DrawingSize).background(drawing.container, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(icon.drawable),
                 contentDescription = null,
                 modifier = Modifier.size(IconSize),
-                tint = if (failure) scheme.error else scheme.primary,
+                tint = drawing.content,
             )
         }
         Text(
@@ -80,7 +78,7 @@ internal fun StateMessage(
         Text(
             text = message,
             modifier = Modifier.widthIn(max = TextWidth).padding(bottom = Spacing.Sm),
-            color = scheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
         )
