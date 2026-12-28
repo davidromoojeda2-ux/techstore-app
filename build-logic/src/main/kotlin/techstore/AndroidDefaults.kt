@@ -23,4 +23,7 @@ internal fun CommonExtension.techstoreDefaults(project: Project) {
     lint.warningsAsErrors = true
     // Las versiones se suben a propósito, no porque salga una nueva
     lint.disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+    // Lint corre con sus propias dependencias, aparte de las de build-logic
+    val bouncyCastle = project.catalog.findLibrary("bouncycastle-bom").get()
+    project.dependencies.add("androidLintTool", project.dependencies.platform(bouncyCastle))
 }
