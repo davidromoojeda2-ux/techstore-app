@@ -33,7 +33,21 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-          cache: gradle
+      # Las librerías ya descargadas. Cada trabajo guarda las suyas: con una sola caché ganaba el primero en terminar,
+      # y a los demás les faltaban las que él no usa. Solo descargas, no resultados: las verificaciones corren completas.
+      # Un PR lee la caché de develop, pero lo que guarda solo lo ve ese PR. Con otra versión de Gradle se empieza de cero,
+      # para que no se acumulen versiones viejas. Robolectric baja sus Android a ~/.m2, por fuera de Gradle.
+      - &librerias
+        name: Librerías ya descargadas
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-*
+            ~/.gradle/wrapper/dists
+            ~/.m2/repository/org/robolectric
+          key: librerias-${{ github.job }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', '**/robolectric.properties') }}
+          restore-keys: librerias-${{ github.job }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}-
       # Desde la API 37 el paquete lleva la versión menor: android-37.0, no android-37
       - name: SDK de Android 37
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"'
@@ -45,6 +59,15 @@ jobs:
       - name: APK de depuración
         timeout-minutes: 15
         run: ./gradlew --no-daemon assembleDebug
+      # Gradle no escribe en el registro lo que baja. Lo que sale de la caché conserva su fecha; lo recién bajado es más nuevo que el código
+      - &descargas
+        name: Qué hubo que descargar
+        if: ${{ !cancelled() }}
+        run: |
+          find ~/.gradle/caches/modules-2/files-2.1 ~/.m2/repository -type f -newer gradlew -printf '%s %f\n' 2>/dev/null |
+            sort -rn > "$RUNNER_TEMP/descargas.txt"
+          awk '{ b += $1 } END { printf "Descargado: %d archivos, %.1f MB\n", NR, b / 1048576 }' "$RUNNER_TEMP/descargas.txt"
+          head -n 10 "$RUNNER_TEMP/descargas.txt"
       - name: Guardar los informes de la falla
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -65,7 +88,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-          cache: gradle
+      - *librerias
       - name: SDK de Android 37
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"'
       # El emulador necesita 7,4 GB libres y no acepta menos; tras compilar quedaban 5,5. La app no usa .NET, Haskell ni el NDK
@@ -100,6 +123,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: ./gradlew --no-daemon connectedDebugAndroidTest :app:connectedLocalDebugAndroidTest :app:connectedStagingDebugAndroidTest
+      - *descargas
       # Gradle termina bien aunque no corra ninguna prueba o un módulo no llegue a correr (testRunFailed)
       - name: Comprobar que corrieron
         shell: bash
@@ -152,7 +176,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-          cache: gradle
+      - *librerias
       - name: SDK de Android 37
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"'
       # Trivy solo lee las dependencias de Gradle desde gradle.lockfile, y el repositorio no tiene.
@@ -170,6 +194,7 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --quiet --init-script "$RUNNER_TEMP/bloquear.init.gradle.kts" \
             bloquearDependencias :build-logic:dependencies --write-locks > /dev/null
           find . -name '*.lockfile' -not -path './build/*' | sort
+      - *descargas
       # También exige que haya leído el lockfile de :app: sin archivos que revisar, Trivy termina bien.
       - name: Vulnerabilidades de las dependencias, también las de desarrollo
         if: ${{ !cancelled() }}
