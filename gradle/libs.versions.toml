@@ -10,6 +10,7 @@ hilt = "2.61"
 # Compose 1.13 (2026.11.01 en adelante) exige la API 37.1
 composeBom = "2026.09.00"
 activity = "1.13.0"
+core = "1.18.0"
 lifecycle = "2.11.1"
 appauth = "0.11.1"
 room = "2.8.5"
@@ -34,6 +35,7 @@ pmd = "7.30.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+androidx-core = { module = "androidx.core:core", version.ref = "core" }
 androidx-lifecycle-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }

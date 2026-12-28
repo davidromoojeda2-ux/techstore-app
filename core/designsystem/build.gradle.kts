@@ -7,6 +7,7 @@ plugins {
 android.testOptions.unitTests.isIncludeAndroidResources = true
 
 dependencies {
+    implementation(libs.androidx.core)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
