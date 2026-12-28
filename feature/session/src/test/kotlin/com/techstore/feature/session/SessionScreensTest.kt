@@ -3,10 +3,12 @@ package com.techstore.feature.session
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.techstore.core.designsystem.theme.TechstoreTheme
@@ -148,6 +150,17 @@ class SessionScreensTest {
         } finally {
             TimeZone.setDefault(zone)
         }
+    }
+
+    @Test
+    fun `sin conexión la cinta va pegada al encabezado, de lado a lado`() {
+        home(HomeContent.Ready(ANA, Stale(MORNING, Problem.Offline)))
+        val header = text("Hola, Ana Torres").getUnclippedBoundsInRoot()
+        val banner = text("Sin conexión").getUnclippedBoundsInRoot()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        assertEquals(header.bottom, banner.top)
+        assertEquals(screen.left to screen.right, banner.left to banner.right)
+        assertEquals(screen.left to screen.right, header.left to header.right)
     }
 
     @Test
