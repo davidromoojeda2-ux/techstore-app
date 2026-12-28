@@ -28,7 +28,7 @@ import com.techstore.core.designsystem.theme.TechstoreTheme
 private val IconSize = 28.dp
 
 /**
- * Aviso «Sin conexión» sobre los datos guardados. Es amarillo porque es urgente (docs/04).
+ * Aviso «Sin conexión» sobre los datos guardados.
  *
  * @param detail de cuándo son los datos que se ven.
  * @param heading otro motivo por el que no se pudieron actualizar.
@@ -43,8 +43,8 @@ fun OfflineBanner(
         modifier =
             modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.small,
-        color = TechstoreColors.Urgent,
-        contentColor = TechstoreColors.OnUrgent,
+        color = TechstoreColors.Offline.container,
+        contentColor = TechstoreColors.Offline.content,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.Lg, vertical = Spacing.Md),
