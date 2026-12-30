@@ -11,7 +11,7 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 
 /** Archivo cifrado con [key]. Si no se puede leer, porque se dañó o Android perdió la clave, se borra. */
-internal class EncryptedFile(
+class EncryptedFile(
     private val file: File,
     private val key: SessionKey,
 ) {

@@ -1,6 +1,7 @@
 plugins {
     id("techstore.android.library")
     id("techstore.android.hilt")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
