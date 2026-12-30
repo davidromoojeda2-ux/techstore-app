@@ -18,6 +18,8 @@ import java.security.KeyPair
 import java.security.PrivateKey
 import java.security.ProviderException
 import java.security.Signature
+import java.security.spec.InvalidKeySpecException
+import java.security.spec.PKCS8EncodedKeySpec
 
 /** La clave real de Android Keystore, que no existe fuera de un equipo. */
 @RunWith(AndroidJUnit4::class)
@@ -32,8 +34,12 @@ class DeviceKeyTest {
         val private = key.get().private
         assertNull(private.encoded)
         assertNull(private.format)
-        assertThrows(GeneralSecurityException::class.java) {
-            KeyFactory.getInstance(private.algorithm).translateKey(private)
+        assertThrows(InvalidKeySpecException::class.java) {
+            KeyFactory
+                .getInstance(
+                    private.algorithm,
+                    "AndroidKeyStore",
+                ).getKeySpec(private, PKCS8EncodedKeySpec::class.java)
         }
     }
 
