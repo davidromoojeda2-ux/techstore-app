@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -15,14 +18,31 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.techstore.core.designsystem.component.LoadingState
 import com.techstore.core.designsystem.theme.Spacing
+import kotlinx.coroutines.flow.first
 
-/** Entrada de la feature: ingreso o Inicio, según la sesión de este equipo. */
+/**
+ * Entrada de la feature: ingreso o Inicio, según la sesión de este equipo.
+ *
+ * @param open abre el ingreso sin otro toque: ya tocaron «Iniciar sesión» en la pantalla anterior.
+ */
 @Composable
-fun SessionRoute(viewModel: SessionViewModel = viewModel()) {
+fun SessionRoute(
+    viewModel: SessionViewModel = viewModel(),
+    open: Boolean = false,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner, viewModel) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.whileVisible() }
+    }
+    var opening by rememberSaveable { mutableStateOf(open) }
+    LaunchedEffect(viewModel) {
+        if (opening) {
+            // Hasta saber si hay sesión no se puede abrir; si la hay, no hace falta
+            viewModel.state.first { it != SessionUiState.Checking }
+            opening = false
+            viewModel.signIn()
+        }
     }
     SessionScreen(state, HomeActions(viewModel::retry, viewModel::signOut), onSignIn = viewModel::signIn)
 }
