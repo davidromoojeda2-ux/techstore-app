@@ -1,13 +1,15 @@
 openapi: 3.1.0
 info:
   title: TechStore, API de la app
-  version: 0.1.0
-  description: Operaciones de la app con token de Keycloak (ADR-004).
+  version: 0.2.0
+  description: Operaciones de la app con token de Keycloak (ADR-004). Las de este equipo van firmadas y sin token (CU-08, device-signature.md).
 servers:
   - url: /
 tags:
   - name: Me
     description: Datos propios
+  - name: Devices
+    description: Este equipo
 paths:
   /mobile/me:
     get:
@@ -21,9 +23,50 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/NoAccess' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /mobile/devices:
+    post:
+      operationId: registerDevice
+      tags: [Devices]
+      summary: Usa el código y deja el equipo por aprobar (CU-08, FR-003 a FR-005, E3, E6 a E8).
+      description: >
+        Si la misma clave ya se registró, responde 200 con su registro y no gasta otro código (E8). Un código vencido,
+        usado, anulado, mal escrito o inexistente da siempre 409 code=DEVICE_CODE_INVALID, sin decir la causa.
+      x-permission: device:enroll
+      security: [{ deviceSignature: [], deviceKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceRegistration' }
+      responses:
+        '200': { $ref: '#/components/responses/MyDevice' }
+        '201': { $ref: '#/components/responses/MyDevice' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/DeviceRejected' }
+        '409': { $ref: '#/components/responses/InvalidCode' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/WaitToRetry' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /mobile/devices/current:
+    get:
+      operationId: getMyDevice
+      tags: [Devices]
+      summary: Cómo está este equipo (CU-08, FR-005, FR-014, E4, E5, E19, E20).
+      description: >
+        La usan «Comprobar ahora» y la consulta cada 30 segundos con la app en pantalla. Rechazado o quitado responde
+        401 code=DEVICE_REMOVED, como cualquier otra operación.
+      x-permission: device:enroll
+      security: [{ deviceSignature: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/MyDevice' }
+        '401': { $ref: '#/components/responses/DeviceRejected' }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     mobileToken: { type: http, scheme: bearer, bearerFormat: JWT }
+    deviceSignature: { type: apiKey, in: header, name: X-Device-Signature, description: 'Firma del equipo: device-signature.md' }
+    deviceKey: { type: apiKey, in: header, name: X-Device-Key, description: 'Clave pública del equipo, solo al registrarse' }
   responses:
     MyProfile:
       description: Datos del usuario autenticado.
@@ -90,6 +133,98 @@ components:
                 status: 500
                 code: INTERNAL_ERROR
                 traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+    MyDevice:
+      description: El registro de este equipo.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MyDevice' }
+          examples:
+            my-device-pending:
+              value:
+                id: '01940000-0000-7000-8000-000000000901'
+                name: Caja 3
+                branchName: Centro
+                use: CAJA
+                status: PENDING
+                words: [mate, esbelto, quinoa]
+            my-device-active:
+              value:
+                id: '01940000-0000-7000-8000-000000000901'
+                name: Caja 3
+                branchName: Centro
+                use: CAJA
+                status: ACTIVE
+                words: null
+    DeviceRejected:
+      description: >
+        code=DEVICE_UNVERIFIED (sin firma, firma mala o solicitud repetida), DEVICE_UNKNOWN (sin registrar),
+        DEVICE_REMOVED (rechazado o quitado: la app borra todo) o DEVICE_CLOCK (hora equivocada).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            device-rejected:
+              value:
+                type: 'about:blank'
+                title: Este equipo ya no tiene acceso
+                status: 401
+                code: DEVICE_REMOVED
+                traceId: '4bf92f3577b34da6a3ce929d0e0e4736'
+    InvalidCode:
+      description: code=DEVICE_CODE_INVALID. No se registró nada.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            device-code-invalid:
+              value:
+                type: 'about:blank'
+                title: El código no sirve
+                status: 409
+                code: DEVICE_CODE_INVALID
+                traceId: '4bf92f3577b34da6a3ce929d0e0e4736'
+    WaitToRetry:
+      description: code=DEVICE_CODE_WAIT. Demasiados códigos incorrectos; también si el código era bueno (CU-08, E7).
+      headers:
+        Retry-After: { description: Segundos que faltan, schema: { type: integer, minimum: 1, maximum: 900 } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            device-code-wait:
+              value:
+                type: 'about:blank'
+                title: Espera para volver a intentar
+                status: 429
+                code: DEVICE_CODE_WAIT
+                traceId: '4bf92f3577b34da6a3ce929d0e0e4736'
+    TooLarge:
+      description: code=REQUEST_TOO_LARGE. El cuerpo pasa de 4 KB.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    BadRequest:
+      description: code=BAD_REQUEST. El cuerpo no se puede leer.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Invalid:
+      description: code=VALIDATION_FAILED con errors[] por campo.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ValidationProblem' }
+          examples:
+            device-invalid:
+              value:
+                type: 'about:blank'
+                title: Revisa los datos
+                status: 422
+                code: VALIDATION_FAILED
+                traceId: '4bf92f3577b34da6a3ce929d0e0e4736'
+                errors:
+                  - { field: code, code: REQUIRED, message: Escribe el código. }
   schemas:
     MyProfile:
       type: object
@@ -120,3 +255,45 @@ components:
         detail: { type: string }
         code: { type: string, description: Estable. Cada respuesta indica los suyos. }
         traceId: { type: string, description: Código que la persona da al equipo (H1-E25). }
+    DeviceRegistration:
+      type: object
+      additionalProperties: false
+      required: [code, model]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20, description: 'Como lo escribió la persona: el servidor quita espacios y guiones y lo pasa a mayúsculas', example: k7m4 92qx }
+        model: { type: string, minLength: 1, maxLength: 80, pattern: '^(?=.*\S)[^\x00-\x1F\x7F]*$', example: Motorola Moto G84 }
+    MyDevice:
+      type: object
+      additionalProperties: false
+      required: [id, name, branchName, use, status, words]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Caja 3 }
+        branchName: { type: string, example: Centro }
+        use: { $ref: '#/components/schemas/DeviceUse' }
+        status: { type: string, enum: [PENDING, ACTIVE] }
+        words:
+          type: [array, 'null']
+          description: Solo mientras está por aprobar.
+          minItems: 3
+          maxItems: 3
+          items: { type: string }
+    DeviceUse:
+      type: string
+      description: Caja, depósito o celular de una persona.
+      enum: [CAJA, DEPOSITO, CELULAR]
+    ValidationProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: array
+              items:
+                type: object
+                required: [field, code, message]
+                properties:
+                  field: { type: string, example: limits.discountPct }
+                  code: { type: string, example: OUT_OF_RANGE }
+                  message: { type: string, example: Entre 0 y 100. }
