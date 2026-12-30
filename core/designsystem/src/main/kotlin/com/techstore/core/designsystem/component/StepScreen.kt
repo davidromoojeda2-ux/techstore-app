@@ -1,6 +1,7 @@
 package com.techstore.core.designsystem.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,12 +18,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.techstore.core.designsystem.R
 import com.techstore.core.designsystem.theme.Spacing
 import com.techstore.core.designsystem.theme.TechstoreTheme
 
+private val MinHeight = 320.dp
+
 /**
  * Un paso antes de entrar (`app-acceso.html`): qué hacer o qué pasó arriba, y los botones siempre a la vista al pie.
+ * Con poco alto, como un teléfono echado con el teclado abierto, los botones bajan con el resto para no taparlo.
  *
  * @param device el equipo del que se habla, si la persona necesita saberlo.
  */
@@ -35,44 +40,61 @@ fun StepScreen(
     device: String? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    Column(modifier.padding(Spacing.Xl)) {
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Md),
-        ) {
-            Column(Modifier.padding(bottom = Spacing.Xxl), Arrangement.spacedBy(Spacing.Sm)) {
-                Text(stringResource(R.string.brand), style = MaterialTheme.typography.titleMedium)
-                if (device != null) {
-                    Text(
-                        text = device,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+    BoxWithConstraints(modifier) {
+        val short = maxHeight < MinHeight
+        Column(Modifier.padding(Spacing.Xl)) {
+            Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Md),
+            ) {
+                Heading(heading, message, device)
+                content()
+                if (short) Footer(footer)
             }
-            Text(
-                text = heading,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                        liveRegion = LiveRegionMode.Polite
-                    },
-                style = MaterialTheme.typography.displayMedium,
-            )
-            Text(
-                text = message,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            content()
+            if (!short) Footer(footer)
         }
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(top = Spacing.Lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Md),
-            content = footer,
-        )
     }
 }
+
+@Composable
+private fun Heading(
+    heading: String,
+    message: String,
+    device: String?,
+) {
+    Column(Modifier.padding(bottom = Spacing.Xxl), Arrangement.spacedBy(Spacing.Sm)) {
+        Text(stringResource(R.string.brand), style = MaterialTheme.typography.titleMedium)
+        if (device != null) {
+            Text(
+                text = device,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+    Text(
+        text = heading,
+        modifier =
+            Modifier.semantics {
+                heading()
+                liveRegion = LiveRegionMode.Polite
+            },
+        style = MaterialTheme.typography.displayMedium,
+    )
+    Text(
+        text = message,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyLarge,
+    )
+}
+
+@Composable
+private fun Footer(content: @Composable ColumnScope.() -> Unit) =
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.Lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.Md),
+        content = content,
+    )
 
 @Preview(showBackground = true)
 @Composable

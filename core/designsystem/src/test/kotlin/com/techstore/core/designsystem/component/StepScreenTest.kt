@@ -25,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class StepScreenTest {
@@ -56,6 +57,16 @@ class StepScreenTest {
         }
         compose.onNodeWithText("Registrar de nuevo").assertIsDisplayed()
         compose.onNodeWithText("Al final").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h300dp-land")
+    fun `con poco alto el botón baja con el contenido y no lo tapa`() {
+        show {
+            StepScreen("Título", "Mensaje", footer = { TechstoreButton("Seguir", onClick = {}) }) { Text("Contenido") }
+        }
+        compose.onNodeWithText("Contenido").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Seguir").performScrollTo().assertIsDisplayed()
     }
 
     @Test
