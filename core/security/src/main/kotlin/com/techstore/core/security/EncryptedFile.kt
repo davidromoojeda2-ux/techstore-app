@@ -10,8 +10,12 @@ import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 
-/** Archivo cifrado con [key]. Si no se puede leer, porque se dañó o Android perdió la clave, se borra. */
-internal class EncryptedFile(
+/**
+ * Archivo cifrado con [key]. Si no se puede leer, porque se dañó o Android perdió la clave, se borra.
+ *
+ * No admite dos usos a la vez: quien lo tiene los pone en orden.
+ */
+class EncryptedFile(
     private val file: File,
     private val key: SessionKey,
 ) {
@@ -25,7 +29,8 @@ internal class EncryptedFile(
         } catch (_: GeneralSecurityException) {
             discard()
         } catch (_: ProviderException) {
-            discard()
+            // Android Keystore puede fallar una vez y responder bien después: el archivo se queda
+            null
         } catch (_: IOException) {
             discard()
         }

@@ -26,4 +26,13 @@ internal fun CommonExtension.techstoreDefaults(project: Project) {
     // Lint corre con sus propias dependencias, aparte de las de build-logic
     val bouncyCastle = project.catalog.findLibrary("bouncycastle-bom").get()
     project.dependencies.add("androidLintTool", project.dependencies.platform(bouncyCastle))
+    project.fixToolsGuava()
+}
+
+/** Sube la de Android Lint, KSP y Hilt, que solo corren al compilar. La app no la incluye. */
+private fun Project.fixToolsGuava() {
+    val guava = dependencies.constraints.create(catalog.findLibrary("guava").get().get().toString())
+    configurations
+        .matching { it.name == "androidLintTool" || it.name == "ksp" || it.name.startsWith("hiltAnnotationProcessor") }
+        .configureEach { dependencyConstraints.add(guava) }
 }

@@ -26,6 +26,8 @@ val generateMobileApi =
         generateApiDocumentation = false
         generateModelDocumentation = false
         cleanupOutput = true
+        // Las cabeceras de la firma las pone DeviceSigner. Con las dos en el cliente, el generador repite un import y no compila
+        openapiNormalizer = mapOf("SECURITY_SCHEMES_FILTER" to "key:mobileToken")
         configOptions =
             mapOf(
                 "sourceFolder" to "src",
@@ -59,4 +61,9 @@ dependencies {
     testImplementation(libs.robolectric)
     // El ejecutor de Robolectric es de JUnit 4
     testRuntimeOnly(libs.junit.vintage)
+}
+
+// Las pruebas leen el ejemplo de la firma, copiado de la base sin editar
+tasks.withType<Test>().configureEach {
+    inputs.file(rootProject.layout.projectDirectory.file("contrato/device-signature.json"))
 }

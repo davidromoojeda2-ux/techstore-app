@@ -2,6 +2,7 @@ plugins { `kotlin-dsl` }
 
 dependencies {
     implementation(platform(libs.bouncycastle.bom))
+    constraints { implementation(libs.guava) }
     implementation(libs.gradle.android)
     implementation(libs.gradle.kotlin)
     implementation(libs.gradle.compose)

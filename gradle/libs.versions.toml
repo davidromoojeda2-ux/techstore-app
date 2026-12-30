@@ -15,6 +15,7 @@ lifecycle = "2.11.1"
 appauth = "0.11.1"
 room = "2.8.5"
 sqlcipher = "4.21.0"
+codeScanner = "16.1.0"
 
 retrofit = "3.0.0"
 okhttp = "5.5.1"
@@ -34,6 +35,8 @@ jacoco = "0.8.16"
 pmd = "7.30.0"
 # Solo herramientas: AGP y Android Lint traen una versión con vulnerabilidades (CVE-2026-12860). Quitar cuando AGP la suba
 bouncycastle = "1.86.2"
+# Igual: Android Lint, KSP y Hilt traen una con CVE-2026-102554. Quitar cuando la suban
+guava = "33.7.2-jre"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
@@ -54,6 +57,8 @@ kotlin-metadata = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 sqlcipher = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipher" }
+
+code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "codeScanner" }
 
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
@@ -87,4 +92,5 @@ gradle-hilt = { module = "com.google.dagger:hilt-android-gradle-plugin", version
 gradle-detekt = { module = "dev.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 gradle-ktlint = { module = "org.jlleitschuh.gradle:ktlint-gradle", version.ref = "ktlintGradle" }
 bouncycastle-bom = { module = "org.bouncycastle:bc-jdk18on-bom", version.ref = "bouncycastle" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
 gradle-openapi = { module = "org.openapitools:openapi-generator-gradle-plugin", version.ref = "openapiGenerator" }

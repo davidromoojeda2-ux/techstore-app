@@ -1,12 +1,12 @@
 package com.techstore.core.data.profile
 
+import com.techstore.core.data.isServerDown
+import com.techstore.core.data.problem
 import com.techstore.core.domain.session.RefreshResult
 import com.techstore.core.network.auth.SignedOutException
 import com.techstore.core.network.generated.apis.MeApi
 import com.techstore.core.network.generated.models.MyProfile
-import com.techstore.core.network.generated.models.Problem
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import retrofit2.Response
 import java.io.IOException
 import javax.inject.Inject
@@ -40,27 +40,16 @@ internal class ProfileServer
             }
 
         private fun failure(response: Response<MyProfile>): RefreshResult {
-            val problem = response.errorBody()?.let { problemOf(it.string()) }
+            val problem = response.problem()
             return when {
                 response.code() == UNAUTHORIZED -> RefreshResult.SignedOut
                 problem?.code == "NO_ACCESS" -> RefreshResult.NoAccess
-                response.code() in GATEWAY_ERRORS -> RefreshResult.Unreachable
+                response.isServerDown -> RefreshResult.Unreachable
                 else -> RefreshResult.Failed(problem?.traceId)
             }
         }
 
-        private fun problemOf(body: String): Problem? =
-            try {
-                json.decodeFromString<Problem>(body)
-            } catch (_: SerializationException) {
-                null
-            }
-
         private companion object {
-            val json = Json { ignoreUnknownKeys = true }
             const val UNAUTHORIZED = 401
-
-            // Responde el proxy porque el servidor está apagado o se está actualizando
-            val GATEWAY_ERRORS = 502..504
         }
     }

@@ -12,6 +12,7 @@ private val Etiqueta = Color(color = 0xFFF4C711)
 private val EtiquetaSuave = Color(color = 0xFFFDF3C4)
 private val Antiestatica = Color(color = 0xFFECECED)
 private val Papel = Color(color = 0xFFFFFFFF)
+private val Anulada = Color(color = 0xFFDFDFE1)
 private val Borde = Color(color = 0xFFCFCFD2)
 private val Contorno = Color(color = 0xFF7A7A7E)
 private val Tinta = Color(color = 0xFF1F1F21)
@@ -104,4 +105,8 @@ object TechstoreColors {
     val Offline = Amarillo
     val Header = Tone(container = Grafito, content = Papel)
     val PrimaryPressed = GrafitoProfundo
+
+    /** Lo que falta de una espera, y las marcas de sus minutos. */
+    internal val TimeTrack = Anulada
+    internal val TimeMark = TintaSuave
 }

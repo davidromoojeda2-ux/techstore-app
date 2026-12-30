@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los textos de prototipos-v2/app/app-acceso.html, en la base -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
+    <string name="device_checking">Comprobando este equipo</string>
+    <string name="device_name">%1$s, %2$s</string>
+
+    <string name="register_heading">Registra este equipo</string>
+    <string name="register_message">Escribe el código que te dio el administrador.</string>
+    <string name="register_code">Código de registro, 8 letras y números</string>
+    <string name="register_code_rule">Escribe las 8 letras y números del código.</string>
+    <string name="register_action">Registrar equipo</string>
+    <string name="register_sending">Registrando</string>
+    <string name="scan_action">Escanear código QR</string>
+
+    <string name="invalid_code_heading">Ese código ya no sirve</string>
+    <string name="invalid_code_message">Pide uno nuevo al administrador.</string>
+    <string name="other_code_action">Escribir otro código</string>
+
+    <string name="wait_heading">Espera hasta las %1$s</string>
+    <string name="wait_message">Escribiste 5 códigos que no sirven; pide uno nuevo al administrador.</string>
+    <plurals name="wait_left">
+        <item quantity="one">Falta %1$d minuto</item>
+        <item quantity="many">Faltan %1$d minutos</item>
+        <item quantity="other">Faltan %1$d minutos</item>
+    </plurals>
+    <string name="wait_total">%1$d min</string>
+
+    <string name="pending_heading">Falta que lo aprueben</string>
+    <string name="pending_message">Dile estas palabras al administrador.</string>
+    <string name="check_action">Comprobar ahora</string>
+    <string name="check_running">Comprobando</string>
+
+    <string name="approved_heading">Equipo aprobado</string>
+    <string name="approved_message">Ahora entra con tu usuario.</string>
+    <string name="approved_action">Iniciar sesión</string>
+
+    <string name="no_access_heading">Este equipo ya no tiene acceso</string>
+    <string name="no_access_message">Para usarlo otra vez, pide un código nuevo al administrador.</string>
+    <string name="no_access_action">Registrar de nuevo</string>
+
+    <!-- %1$s es el botón que hay que tocar otra vez -->
+    <string name="notice_offline">No hay internet. Conéctate y toca otra vez %1$s.</string>
+    <string name="notice_unreachable">El sistema no responde. Espera un momento y toca otra vez %1$s.</string>
+    <string name="notice_clock">Corrige la fecha y la hora de este equipo y toca otra vez %1$s.</string>
+    <string name="notice_failed">No se pudo completar. Toca otra vez %1$s.</string>
+    <string name="notice_failed_code">No se pudo completar. Toca otra vez %1$s. Si sigue igual, da este código al equipo: %2$s</string>
+    <string name="notice_still_pending">Todavía falta que lo aprueben.</string>
+    <string name="notice_no_reader">No se pudo abrir el lector. Escribe el código.</string>
+</resources>

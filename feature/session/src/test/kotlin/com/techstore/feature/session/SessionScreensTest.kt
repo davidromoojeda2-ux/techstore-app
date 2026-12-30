@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +14,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.techstore.core.designsystem.theme.TechstoreTheme
 import com.techstore.core.domain.session.MyProfile
+import com.techstore.core.domain.session.SignInResult
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +52,29 @@ class SessionScreensTest {
         text("Inicia sesión").assert(isHeading())
         text("Iniciar sesión").performClick()
         assertEquals(1, signIns)
+    }
+
+    @Test
+    fun `CU08_E4 al venir del equipo aprobado abre el ingreso sin otro toque, una sola vez`() {
+        val server = FakeServer().apply { signInResult = CompletableDeferred(SignInResult.Cancelled) }
+        val viewModel = server.viewModel()
+        val app = StateRestorationTester(compose)
+        app.setContent { TechstoreTheme { SessionRoute(viewModel, open = true) } }
+        text("Inicia sesión").assertIsDisplayed()
+        assertEquals(1, server.signIns)
+        // Al girar el equipo no se abre otra vez
+        app.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertEquals(1, server.signIns)
+    }
+
+    @Test
+    fun `sin venir del equipo aprobado espera a que lo toquen`() {
+        val server = FakeServer()
+        val viewModel = server.viewModel()
+        compose.setContent { TechstoreTheme { SessionRoute(viewModel) } }
+        text("Inicia sesión").assertIsDisplayed()
+        assertEquals(0, server.signIns)
     }
 
     @Test

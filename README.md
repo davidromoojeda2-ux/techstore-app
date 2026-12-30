@@ -5,7 +5,7 @@ App Android en Kotlin para ventas, inventario, garantías, proyecciones y comisi
 ## Cómo se trabaja
 - Se clona dentro de la carpeta de la base, con el nombre `mobile/`. Claude se abre en la carpeta de la base.
 - Las especificaciones, los contratos y los prototipos están en la base.
-- `contrato/` guarda una copia sin editar de `mobile-api.yaml` y `sync-api.yaml`. De ahí se genera el cliente de la API.
+- `contrato/` guarda una copia sin editar de `mobile-api.yaml`, `sync-api.yaml` y el ejemplo de la firma del equipo. De ahí se genera el cliente de la API.
 - Una historia se integra primero en la base y después aquí, con la misma rama `feat/<historia>`.
 
 Las reglas están en [CLAUDE.md](CLAUDE.md).
@@ -42,10 +42,12 @@ Cada PR corre `./gradlew check` y las pruebas de equipo en un emulador con Andro
    .\gradlew.bat :app:installLocalDebug
    ```
 
-5. Abre Tech Solutions y toca «Iniciar sesión». Las cuentas de prueba están en `infra/keycloak/README.md`, en la base.
+5. Abre Tech Solutions y registra el equipo: en la web, entra a Dispositivos, genera un código y escríbelo en la app. Después apruébalo ahí mismo, si las tres palabras coinciden, y en la app toca «Comprobar ahora». Se hace una vez por equipo; se repite si borras los datos de la app.
+6. Toca «Iniciar sesión». Las cuentas de prueba están en `infra/keycloak/README.md`, en la base.
 
 | Qué ves | Qué hacer |
 |---|---|
+| «No se pudo abrir el lector» | El equipo no tiene Google Play, como algunos emuladores, o todavía no descarga el lector. Escribe el código |
 | «No se puede entrar ahora» | Keycloak está apagado o falta el puerto 18080 |
 | «El sistema no responde» | El servidor está apagado o falta el puerto 8080 |
 | «Sin conexión» con datos | El equipo no tiene red. Son los últimos guardados y se actualizan solos cuando vuelve |
@@ -55,8 +57,9 @@ Cada PR corre `./gradlew check` y las pruebas de equipo en un emulador con Andro
 
 ## Detalles
 - **Variantes:** `local` usa el servidor de tu equipo y es la única que permite tráfico sin cifrar, solo a `localhost`. `staging` exige HTTPS.
-- **Contrato:** para actualizarlo, copia `contracts/openapi/mobile-api.yaml` de la base a `contrato/`. El cliente se genera solo al compilar.
+- **Contrato:** para actualizarlo, copia `contracts/openapi/mobile-api.yaml` y `contracts/examples/device-signature.json` de la base a `contrato/`. El cliente se genera solo al compilar.
 - **Componentes:** el tema y las piezas compartidas están en `:core:designsystem`. Sus pruebas corren sin emulador, con Robolectric; la primera vez descarga la imagen de Android que usa.
+- **Registro del equipo:** `DeviceSigner` firma con la clave de Android Keystore (`contracts/device-signature.md`, en la base) y `contrato/device-signature.json` es su ejemplo comprobado. El registro va en un archivo cifrado y no depende de la sesión.
 - **Datos sin conexión:** Inicio lee siempre de la base cifrada de `:core:database`; el servidor solo la actualiza. Si cambias una entidad, sube la versión, agrega su migración y guarda en git el esquema nuevo de `core/database/schemas/`.
 - **Cierre de sesión:** `DeviceSessionRepository` borra la base, sus claves y los tokens. Al vencer las 12 horas (`SessionLimit`) solo termina la sesión: los datos quedan ocultos hasta que entre la misma persona, y se borran si entra otra.
 - **Módulo nuevo:** agrégalo en `settings.gradle.kts` y aplica un plugin de `build-logic/` (`techstore.android.feature`, `techstore.android.library` o `techstore.kotlin.library`).

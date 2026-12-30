@@ -35,6 +35,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:domain"))
     implementation(project(":core:network"))
+    implementation(project(":feature:device"))
     implementation(project(":feature:session"))
     implementation(libs.androidx.activity.compose)
 
