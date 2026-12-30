@@ -120,8 +120,9 @@ class DeviceScreensTest {
         text("Todavía falta que lo aprueben.").assertIsDisplayed()
     }
 
+    /** 640 dp de alto, menos las barras de Android. */
     @Test
-    @Config(qualifiers = "w360dp-h640dp")
+    @Config(qualifiers = "w360dp-h560dp")
     fun `en un teléfono chico se ven las tres palabras y el aviso aparece a la vista`() {
         var state by mutableStateOf<DeviceUiState>(DeviceUiState.Pending(PENDING))
         compose.setContent { TechstoreTheme { DeviceScreen(state, "", DeviceActions({}, {}, {}, {}, {}, {})) } }

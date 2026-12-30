@@ -29,6 +29,7 @@ fun ThreeWords(
     Column(
         modifier
             .fillMaxWidth()
+            .scrollIntoView(words)
             .semantics(mergeDescendants = true) {}
             .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
             .padding(horizontal = Spacing.Xl, vertical = Spacing.Xl),
