@@ -1,5 +1,6 @@
 package com.techstore.core.domain.device
 
+import java.time.Duration
 import java.time.Instant
 
 /** El registro de este equipo. No depende de quién ingresa: cerrar la sesión no lo quita (FR-011). */
@@ -28,7 +29,17 @@ sealed interface DeviceAnswer {
     /** Demasiados códigos incorrectos (E7). */
     data class Wait(
         val until: Instant,
-    ) : DeviceAnswer
+    ) : DeviceAnswer {
+        /** Hacia arriba: con 30 segundos todavía falta 1. Al terminar, 0. */
+        fun minutesLeft(now: Instant): Int =
+            Duration
+                .between(now, until)
+                .plusMinutes(1)
+                .minusNanos(1)
+                .toMinutes()
+                .toInt()
+                .coerceAtLeast(0)
+    }
 
     /** Lo rechazaron o lo quitaron. La clave y el registro ya se borraron (E5). */
     data object Removed : DeviceAnswer

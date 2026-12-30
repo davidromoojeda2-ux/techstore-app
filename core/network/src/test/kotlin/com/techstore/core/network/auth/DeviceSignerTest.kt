@@ -188,7 +188,7 @@ class DeviceSignerTest {
             .build()
 
     private fun example() =
-        Json { ignoreUnknownKeys = true }
+        json
             .decodeFromString<List<Example>>(File("../../contrato/device-signature.json").readText())
 
     private fun publicKey(encoded: String): PublicKey =
@@ -241,6 +241,7 @@ class DeviceSignerTest {
     )
 
     private companion object {
+        val json = Json { ignoreUnknownKeys = true }
         val NOW: Instant = Instant.ofEpochSecond(1_803_222_000)
         const val DEVICE = """
             {

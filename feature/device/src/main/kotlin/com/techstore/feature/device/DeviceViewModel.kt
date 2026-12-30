@@ -3,10 +3,10 @@ package com.techstore.feature.device
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.techstore.core.domain.connection.Connection
+import com.techstore.core.domain.device.DeviceAnswer
 import com.techstore.core.domain.device.DeviceCode
 import com.techstore.core.domain.device.DeviceRegistration
 import com.techstore.core.domain.device.DeviceRepository
-import com.techstore.core.domain.device.DeviceStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,13 +42,13 @@ class DeviceViewModel
             viewModelScope.launch {
                 val saved = devices.saved()
                 current.value =
-                    when (saved?.status) {
-                        null -> DeviceUiState.Enter()
-                        DeviceStatus.Pending -> DeviceUiState.Pending(saved)
-                        DeviceStatus.Approved -> DeviceUiState.Ready(open = false)
+                    when {
+                        saved == null -> DeviceUiState.Enter()
+                        saved.canSignIn -> DeviceUiState.Ready(open = false)
+                        else -> DeviceUiState.Pending(saved)
                     }
                 // Pudieron aprobarlo con la app cerrada. Nadie tocó nada: si no se puede preguntar, no hay aviso
-                if (saved?.status == DeviceStatus.Pending) ask(saved, quiet = true)
+                if (saved?.canSignIn == false) ask(saved, quiet = true)
             }
         }
 
@@ -113,7 +113,7 @@ class DeviceViewModel
         suspend fun whileVisible() {
             state.map { (it as? DeviceUiState.Waiting)?.until }.distinctUntilChanged().collectLatest { until ->
                 while (until != null) {
-                    current.value = waiting(until, clock.instant())
+                    current.value = screenOf(DeviceAnswer.Wait(until), clock.instant())
                     delay(TICK_MILLIS)
                 }
             }

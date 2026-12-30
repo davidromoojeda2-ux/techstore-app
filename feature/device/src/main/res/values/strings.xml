@@ -20,6 +20,7 @@
     <string name="wait_message">Escribiste 5 códigos que no sirven; pide uno nuevo al administrador.</string>
     <plurals name="wait_left">
         <item quantity="one">Falta %1$d minuto</item>
+        <item quantity="many">Faltan %1$d minutos</item>
         <item quantity="other">Faltan %1$d minutos</item>
     </plurals>
     <string name="wait_total">%1$d min</string>

@@ -12,7 +12,10 @@ data class DeviceRegistration(
     val use: DeviceUse,
     val status: DeviceStatus,
     val words: List<String>,
-)
+) {
+    /** Sin aprobar no se puede ingresar desde este equipo (FR-005). */
+    val canSignIn get() = status == DeviceStatus.Approved
+}
 
 enum class DeviceStatus { Pending, Approved }
 
