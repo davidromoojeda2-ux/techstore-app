@@ -3,24 +3,6 @@
 # Aceptadas el 2026-12-22: solo herramientas de build, no entran en el APK. Revisarlas antes del vencimiento
 # o al actualizar AGP, Hilt o KSP.
 vulnerabilities:
-  - id: CVE-2026-102554
-    paths:
-      - app/gradle.lockfile
-      - build-logic/gradle.lockfile
-      - core/data/gradle.lockfile
-      - core/database/gradle.lockfile
-      - core/designsystem/gradle.lockfile
-      - core/network/gradle.lockfile
-      - core/security/gradle.lockfile
-      - feature/session/gradle.lockfile
-    purls:
-      - pkg:maven/com.google.guava/guava@33.2.1-jre
-      - pkg:maven/com.google.guava/guava@33.4.0-jre
-      - pkg:maven/com.google.guava/guava@33.6.0-jre
-    expired_at: 2027-03-31
-    statement: >-
-      Solo herramientas de build, no entran en el APK: la versión vulnerable de com.google.guava:guava la traen Android Lint (androidLintTool), los procesadores KSP y Hilt y los plugins de Gradle de build-logic;
-      ninguna variante de la app (debug o release RuntimeClasspath) la incluye. Se corrige en 33.7.2-android.
   - id: CVE-2026-55760
     paths:
       - build-logic/gradle.lockfile

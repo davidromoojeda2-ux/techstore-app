@@ -16,3 +16,4 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ### Seguridad
 
 - Bouncy Castle 1.86 en las herramientas de compilación (CVE-2026-12860, CVE-2026-8763 y CVE-2026-13506). No entra en la app instalada. Salen las dos excepciones que tenía aceptadas.
+- Guava 33.7.2 en las herramientas de compilación (CVE-2026-102554). No entra en la app instalada. Sale la excepción que tenía aceptada.
