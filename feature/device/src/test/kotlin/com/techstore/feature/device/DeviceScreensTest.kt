@@ -1,6 +1,10 @@
 package com.techstore.feature.device
 
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,6 +20,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import java.time.Instant
 
 @RunWith(AndroidJUnit4::class)
@@ -113,6 +118,32 @@ class DeviceScreensTest {
     fun `si todavía no lo aprueban, comprobar responde algo`() {
         show(DeviceUiState.Pending(PENDING, notice = DeviceNotice.StillPending))
         text("Todavía falta que lo aprueben.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `en un teléfono chico se ven las tres palabras y el aviso aparece a la vista`() {
+        var state by mutableStateOf<DeviceUiState>(DeviceUiState.Pending(PENDING))
+        compose.setContent { TechstoreTheme { DeviceScreen(state, "", DeviceActions({}, {}, {}, {}, {}, {})) } }
+        PENDING.words.forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertIsCompletelyDisplayed() }
+        state = DeviceUiState.Pending(PENDING, notice = DeviceNotice.Offline)
+        text("No hay internet. Conéctate y toca otra vez Comprobar ahora.").assertIsCompletelyDisplayed()
+        text("Comprobar ahora").assertIsCompletelyDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp", fontScale = 1.3f)
+    fun `con letra grande en un teléfono chico, el aviso del código aparece a la vista`() {
+        var state by mutableStateOf<DeviceUiState>(DeviceUiState.Enter("K7M492QX"))
+        compose.setContent { TechstoreTheme { DeviceScreen(state, "", DeviceActions({}, {}, {}, {}, {}, {})) } }
+        state = DeviceUiState.Enter("K7M492QX", notice = DeviceNotice.Offline)
+        text("No hay internet. Conéctate y toca otra vez Registrar equipo.").assertIsCompletelyDisplayed()
+    }
+
+    /** `assertIsDisplayed` acepta que se vea solo una parte. */
+    private fun SemanticsNodeInteraction.assertIsCompletelyDisplayed() {
+        val node = fetchSemanticsNode()
+        assertEquals(node.size.height.toFloat(), node.boundsInRoot.height, 1f)
     }
 
     @Test

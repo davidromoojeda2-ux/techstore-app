@@ -2,7 +2,7 @@ package com.techstore.feature.device
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -107,7 +107,8 @@ internal fun WaitScreen(
     ) {
         Column(Modifier.padding(top = Spacing.Lg), Arrangement.spacedBy(Spacing.Sm)) {
             TimeRuler(total = WAIT_MINUTES, spent = WAIT_MINUTES - state.minutesLeft)
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            // Con la letra muy grande, el total baja a otra línea
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 Text(
                     text = pluralStringResource(R.plurals.wait_left, state.minutesLeft, state.minutesLeft),
                     style = MaterialTheme.typography.bodyMedium,

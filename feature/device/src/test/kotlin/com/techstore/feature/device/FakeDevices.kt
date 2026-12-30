@@ -36,6 +36,9 @@ internal class FakeDevices(
     var checks = 0
     var scans = 0
     var answer = CompletableDeferred<DeviceAnswer>()
+
+    /** Lo que dice el servidor al abrir la app sin nada guardado. */
+    var opening = CompletableDeferred<DeviceAnswer>(DeviceAnswer.Unknown)
     var scanned = CompletableDeferred<QrResult>(QrResult.Cancelled)
     var now: Instant = Instant.parse("2027-02-22T15:12:00Z")
 
@@ -58,7 +61,7 @@ internal class FakeDevices(
 
     override suspend fun check(): DeviceAnswer {
         checks++
-        return answer.await()
+        return (if (stored == null && codes.isEmpty()) opening else answer).await()
     }
 
     override suspend fun read(): QrResult {

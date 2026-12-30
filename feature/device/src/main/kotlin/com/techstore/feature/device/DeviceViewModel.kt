@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.techstore.core.domain.connection.Connection
 import com.techstore.core.domain.device.DeviceAnswer
 import com.techstore.core.domain.device.DeviceCode
-import com.techstore.core.domain.device.DeviceRegistration
 import com.techstore.core.domain.device.DeviceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,18 +38,22 @@ class DeviceViewModel
         /** Con el lector abierto, otro toque no abre un segundo. */
         private var scanning = false
 
+        /** Una sola consulta a la vez: una respuesta atrasada mostraría las palabras de antes. */
+        private var asking: Job? = null
+
         init {
-            viewModelScope.launch {
-                val saved = devices.saved()
-                current.value =
-                    when {
-                        saved == null -> DeviceUiState.Enter()
-                        saved.canSignIn -> DeviceUiState.Ready(open = false)
-                        else -> DeviceUiState.Pending(saved)
-                    }
-                // Pudieron aprobarlo con la app cerrada. Nadie tocó nada: si no se puede preguntar, no hay aviso
-                if (saved?.canSignIn == false) ask(saved, quiet = true)
-            }
+            asking =
+                viewModelScope.launch {
+                    val saved = devices.saved()
+                    current.value =
+                        when {
+                            saved == null -> DeviceUiState.Enter()
+                            saved.canSignIn -> DeviceUiState.Ready(open = false)
+                            else -> DeviceUiState.Pending(saved)
+                        }
+                    // Pudieron aprobarlo con la app cerrada, o se perdió el archivo y el servidor todavía lo conoce
+                    if (saved?.canSignIn != true) ask()
+                }
         }
 
         fun write(typed: String) {
@@ -94,7 +98,8 @@ class DeviceViewModel
             val pending = current.value as? DeviceUiState.Pending
             if (pending == null || pending.checking) return
             current.value = DeviceUiState.Pending(pending.device, checking = true)
-            viewModelScope.launch { ask(pending.device, quiet = false) }
+            // La app ya podía estar preguntando: el toque espera esa respuesta
+            if (asking?.isActive != true) asking = viewModelScope.launch { ask() }
         }
 
         fun signIn() {
@@ -122,6 +127,7 @@ class DeviceViewModel
         private fun idleEntry() = (current.value as? DeviceUiState.Enter)?.takeUnless { it.sending }
 
         private suspend fun send(code: String) {
+            asking?.cancel()
             current.value = DeviceUiState.Enter(code, sending = true)
             val answer = devices.register(code)
             current.value =
@@ -129,18 +135,20 @@ class DeviceViewModel
                     ?: DeviceUiState.Enter(code, notice = answer.notice(connection.online.first()))
         }
 
-        private suspend fun ask(
-            device: DeviceRegistration,
-            quiet: Boolean,
-        ) {
+        private suspend fun ask() {
             val answer = devices.check()
-            // Otra consulta ya cambió la pantalla
-            if (current.value !is DeviceUiState.Pending) return
+            val online = connection.online.first()
             val next = answer.nextScreen(clock.instant())
-            if (next != null && next !is DeviceUiState.Pending) {
+            val shown = current.value
+            if (shown is DeviceUiState.Pending) {
+                if (next != null && next !is DeviceUiState.Pending) {
+                    current.value = next
+                } else if (shown.checking) {
+                    // Solo si tocó el botón: si no se pudo preguntar al abrir, no hay aviso
+                    current.value = DeviceUiState.Pending(shown.device, notice = answer.notice(online))
+                }
+            } else if (next != null && answer is DeviceAnswer.Registered) {
                 current.value = next
-            } else if (!quiet) {
-                current.value = DeviceUiState.Pending(device, notice = answer.notice(connection.online.first()))
             }
         }
 

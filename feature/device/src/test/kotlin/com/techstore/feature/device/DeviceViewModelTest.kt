@@ -259,36 +259,56 @@ class DeviceViewModelTest {
         }
 
     @Test
-    fun `CU08_E5 si preguntan a la vez la app y la persona, el rechazo no se pierde`() =
+    fun `si la app ya estaba preguntando, el toque espera esa respuesta y no pregunta otra vez`() =
         runTest {
             val devices = FakeDevices(PENDING)
-            val automatic = devices.answer
             val viewModel = open(devices)
             assertEquals(DeviceUiState.Pending(PENDING), viewModel.state.value)
-            val tapped = CompletableDeferred<DeviceAnswer>()
-            devices.answer = tapped
             viewModel.check()
-            automatic.complete(DeviceAnswer.Removed)
             advanceUntilIdle()
-            assertEquals(DeviceUiState.NoAccess, viewModel.state.value)
+            assertEquals(DeviceUiState.Pending(PENDING, checking = true), viewModel.state.value)
+            assertEquals(1, devices.checks)
 
-            // Ya sin la clave, el servidor no conoce el equipo
-            tapped.complete(DeviceAnswer.Unknown)
+            devices.answer.complete(DeviceAnswer.Registered(PENDING))
             advanceUntilIdle()
-            assertEquals(DeviceUiState.NoAccess, viewModel.state.value)
+            assertEquals(DeviceUiState.Pending(PENDING, notice = DeviceNotice.StillPending), viewModel.state.value)
         }
 
     @Test
-    fun `la consulta automática no apaga la que pidió la persona`() =
+    fun `FR_011 si se perdió el archivo, el servidor devuelve el registro y no hace falta otro código`() =
         runTest {
-            val devices = FakeDevices(PENDING)
-            val automatic = devices.answer
+            val devices = FakeDevices().apply { opening = CompletableDeferred() }
             val viewModel = open(devices)
-            devices.answer = CompletableDeferred()
-            viewModel.check()
-            automatic.complete(DeviceAnswer.Registered(PENDING))
+            viewModel.write("K7")
+            assertEquals(DeviceUiState.Enter("K7"), viewModel.state.value)
+            devices.opening.complete(DeviceAnswer.Registered(APPROVED))
             advanceUntilIdle()
-            assertEquals(DeviceUiState.Pending(PENDING, checking = true), viewModel.state.value)
+            assertEquals(DeviceUiState.Approved(APPROVED), viewModel.state.value)
+        }
+
+    @Test
+    fun `un equipo nuevo no ve ningún aviso de esa consulta ni pierde lo escrito`() =
+        runTest {
+            listOf(DeviceAnswer.Unknown, DeviceAnswer.Unreachable, DeviceAnswer.Removed).forEach { answer ->
+                val devices = FakeDevices().apply { opening = CompletableDeferred() }
+                val viewModel = open(devices)
+                viewModel.write("K7")
+                devices.opening.complete(answer)
+                advanceUntilIdle()
+                assertEquals(DeviceUiState.Enter("K7"), viewModel.state.value)
+            }
+        }
+
+    @Test
+    fun `si ya envió un código, la consulta del comienzo no cambia la pantalla`() =
+        runTest {
+            val devices = FakeDevices().apply { opening = CompletableDeferred() }
+            val viewModel = open(devices)
+            devices.answers(DeviceAnswer.InvalidCode)
+            send(viewModel)
+            devices.opening.complete(DeviceAnswer.Registered(PENDING))
+            advanceUntilIdle()
+            assertEquals(DeviceUiState.InvalidCode, viewModel.state.value)
         }
 
     @Test
