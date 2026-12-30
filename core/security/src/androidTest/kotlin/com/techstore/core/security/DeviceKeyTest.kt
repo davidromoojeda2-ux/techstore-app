@@ -30,8 +30,15 @@ class DeviceKeyTest {
     fun clean() = key.reset()
 
     @Test
+    fun preguntarPorLaClaveNoLaCrea() {
+        assertNull(key.get())
+        val created = key.getOrCreate()
+        assertArrayEquals(created.public.encoded, key.get()!!.public.encoded)
+    }
+
+    @Test
     fun laClaveNoSaleDelEquipo() {
-        val private = key.get().private
+        val private = key.getOrCreate().private
         assertNull(private.encoded)
         assertNull(private.format)
         assertThrows(InvalidKeySpecException::class.java) {
@@ -45,22 +52,22 @@ class DeviceKeyTest {
 
     @Test
     fun soloSirveParaFirmar() {
-        val info = info(key.get().private)
+        val info = info(key.getOrCreate().private)
         assertEquals(KeyProperties.PURPOSE_SIGN, info.purposes)
         assertFalse(info.isUserAuthenticationRequired)
     }
 
     @Test
     fun esLaMismaAlVolverAAbrirLaApp() {
-        val first = key.get()
-        val reopened = KeystoreDeviceKey("equipo-prueba").get()
+        val first = key.getOrCreate()
+        val reopened = KeystoreDeviceKey("equipo-prueba").get()!!
         assertArrayEquals(first.public.encoded, reopened.public.encoded)
         assertTrue(verifies(first, sign(reopened.private)))
     }
 
     @Test
     fun alBorrarlaYaNoFirmaYLaSiguienteEsOtra() {
-        val old = key.get()
+        val old = key.getOrCreate()
         key.reset()
         val signed =
             try {
@@ -71,7 +78,7 @@ class DeviceKeyTest {
                 null
             }
         assertNull(signed)
-        assertFalse(old.public.encoded.contentEquals(key.get().public.encoded))
+        assertFalse(old.public.encoded.contentEquals(key.getOrCreate().public.encoded))
     }
 
     private fun sign(private: PrivateKey): ByteArray =

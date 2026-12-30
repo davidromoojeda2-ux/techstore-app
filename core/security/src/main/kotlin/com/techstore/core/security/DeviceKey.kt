@@ -5,15 +5,23 @@ import android.security.keystore.KeyProperties
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.KeyStoreException
 import java.security.PrivateKey
 import java.security.spec.ECGenParameterSpec
 
 /** Identidad de este equipo (CU-08, FR-006). Usa Android Keystore: no llamarla en el hilo principal. */
 interface DeviceKey {
-    /** La crea la primera vez. Lanza [java.security.GeneralSecurityException] o [java.security.ProviderException]. */
-    fun get(): KeyPair
+    /** Null si el equipo todavía no tiene. Lanza lo mismo que [getOrCreate]. */
+    fun get(): KeyPair?
 
-    /** Descarta la clave: la siguiente llamada a [get] crea otra, y el equipo pasa a ser otro. */
+    /**
+     * Solo para registrarse: con otra clave, el equipo pasa a ser otro.
+     *
+     * Lanza [java.security.GeneralSecurityException] o [java.security.ProviderException].
+     */
+    fun getOrCreate(): KeyPair
+
+    /** Descarta la clave: la siguiente llamada a [getOrCreate] da otra. */
     fun reset()
 }
 
@@ -27,15 +35,27 @@ class KeystoreDeviceKey(
 ) : DeviceKey {
     private val store by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }
 
-    // Dos solicitudes a la vez no pueden crear dos claves
+    // En Android 10 la clave puede quedar sin su parte pública, si la app se cerró al crearla: no sirve
     @Synchronized
-    override fun get(): KeyPair {
-        val private = store.getKey(alias, null) as PrivateKey? ?: return create()
-        return KeyPair(store.getCertificate(alias).publicKey, private)
+    override fun get(): KeyPair? {
+        val private = store.getKey(alias, null) as PrivateKey?
+        val public = store.getCertificate(alias)?.publicKey
+        return if (private == null || public == null) null else KeyPair(public, private)
     }
 
+    // Dos solicitudes a la vez no pueden crear dos claves
     @Synchronized
-    override fun reset() = store.deleteEntry(alias)
+    override fun getOrCreate(): KeyPair = get() ?: create()
+
+    @Synchronized
+    override fun reset() {
+        try {
+            store.deleteEntry(alias)
+        } catch (_: KeyStoreException) {
+            // Crear otra con el mismo nombre reemplaza la que no se pudo borrar
+            create()
+        }
+    }
 
     private fun create(): KeyPair {
         val spec =

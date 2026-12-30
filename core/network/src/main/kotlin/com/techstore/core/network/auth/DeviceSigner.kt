@@ -22,6 +22,9 @@ class DeviceKeyException(
     cause: Exception,
 ) : IOException("No se pudo firmar con la clave del equipo", cause)
 
+/** El equipo todavía no tiene clave: no está registrado. */
+class MissingDeviceKeyException : IOException("Este equipo no tiene clave")
+
 /**
  * Firma cada solicitud con la clave del equipo (`contracts/device-signature.md`, en la base).
  *
@@ -34,7 +37,7 @@ internal class DeviceSigner(
     override fun intercept(chain: Interceptor.Chain): Response {
         val signed =
             try {
-                sign(chain.request(), key.get())
+                sign(chain.request(), keyFor(chain.request()))
             } catch (e: GeneralSecurityException) {
                 throw DeviceKeyException(e)
             } catch (e: ProviderException) {
@@ -42,6 +45,9 @@ internal class DeviceSigner(
             }
         return chain.proceed(signed)
     }
+
+    private fun keyFor(request: Request): KeyPair =
+        if (request.isEnrollment()) key.getOrCreate() else key.get() ?: throw MissingDeviceKeyException()
 
     private fun sign(
         request: Request,

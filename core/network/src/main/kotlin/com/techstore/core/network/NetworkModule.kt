@@ -57,7 +57,13 @@ internal object NetworkModule {
         http: OkHttpClient,
         key: DeviceKey,
     ): DevicesApi {
-        val signed = http.newBuilder().addNetworkInterceptor(DeviceSigner(key))
+        // Una redirección haría firmar para otro servidor, y le daría el código de registro
+        val signed =
+            http
+                .newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .addNetworkInterceptor(DeviceSigner(key))
         return ApiClient(addresses.api, signed).createService(DevicesApi::class.java)
     }
 

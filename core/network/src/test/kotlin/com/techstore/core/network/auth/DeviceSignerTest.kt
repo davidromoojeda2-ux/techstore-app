@@ -4,12 +4,14 @@ import com.techstore.core.network.NetworkModule
 import com.techstore.core.network.ServerAddresses
 import com.techstore.core.network.generated.models.DeviceRegistration
 import com.techstore.core.security.DeviceKey
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -25,7 +27,10 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.io.File
+import java.io.IOException
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -77,7 +82,7 @@ class DeviceSignerTest {
             assertEquals("/mobile/devices", sent.target)
             // El charset lo agrega la librería después de armar la solicitud
             assertTrue(sent.headers["Content-Type"]!!.contains("charset", ignoreCase = true))
-            assertEquals(base64(key.get().public.encoded), sent.headers["X-Device-Key"])
+            assertEquals(base64(key.getOrCreate().public.encoded), sent.headers["X-Device-Key"])
             assertNull(sent.headers["Authorization"])
             assertSigned(sent)
         }
@@ -129,11 +134,53 @@ class DeviceSignerTest {
         assertNotEquals(first["n"], second["n"])
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = [301, 302, 307, 308])
+    fun `una redirección no se sigue ni se firma para otro servidor`(status: Int) =
+        runTest {
+            MockWebServer().use { other ->
+                other.start()
+                val elsewhere = headersOf("Location", other.url("/mobile/devices/current").toString())
+                repeat(2) { server.enqueue(MockResponse(status, elsewhere)) }
+                assertEquals(status, api.registerDevice(DeviceRegistration("K7M492QX", "Motorola Moto G84")).code())
+                assertEquals(status, api.getMyDevice().code())
+                assertEquals(0, other.requestCount)
+            }
+        }
+
+    @Test
+    fun `sin clave no pregunta ni crea una, y al registrarse la crea`() =
+        runTest {
+            key.pair = null
+            assertThrows(MissingDeviceKeyException::class.java) { runBlocking { api.getMyDevice() } }
+            assertNull(key.pair)
+            assertEquals(0, server.requestCount)
+
+            server.enqueue(MockResponse(201, headersOf("Content-Type", "application/json"), DEVICE))
+            api.registerDevice(DeviceRegistration("K7M492QX", "Motorola Moto G84"))
+            assertSigned(server.takeRequest())
+        }
+
+    @Test
+    fun `CU08_E8 si se corta, el segundo envío lleva la misma clave`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().onRequestBody(SocketEffect.CloseSocket()).build())
+            server.enqueue(MockResponse(200, headersOf("Content-Type", "application/json"), DEVICE))
+            val device = DeviceRegistration("K7M492QX", "Motorola Moto G84")
+            assertThrows(IOException::class.java) { runBlocking { api.registerDevice(device) } }
+            api.registerDevice(device)
+            val (first, second) = List(2) { parts(server.takeRequest()) }
+            assertEquals(first["k"], second["k"])
+            assertNotEquals(first["n"], second["n"])
+        }
+
     @Test
     fun `si Android no puede usar la clave, lo dice sin cerrar la app`() {
         val broken =
             object : DeviceKey {
                 override fun get(): KeyPair = throw ProviderException("clave dañada")
+
+                override fun getOrCreate() = get()
 
                 override fun reset() = Unit
             }
@@ -145,8 +192,8 @@ class DeviceSignerTest {
     /** Lo que hace el servidor: arma el texto con lo que recibió y comprueba la firma. */
     private fun assertSigned(sent: RecordedRequest) {
         val parts = parts(sent)
-        assertEquals(key.get().public.fingerprint(), parts["k"])
-        assertTrue(verifies(key.get().public, textOf(sent), parts.getValue("s")))
+        assertEquals(key.getOrCreate().public.fingerprint(), parts["k"])
+        assertTrue(verifies(key.getOrCreate().public, textOf(sent), parts.getValue("s")))
     }
 
     private fun parts(sent: RecordedRequest) =
@@ -209,12 +256,16 @@ class DeviceSignerTest {
     }
 
     private class MemoryDeviceKey : DeviceKey {
-        private val pair =
-            KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        var pair: KeyPair? = newPair()
 
         override fun get() = pair
 
+        override fun getOrCreate() = pair ?: newPair().also { pair = it }
+
         override fun reset() = Unit
+
+        private fun newPair() =
+            KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
     }
 
     @Serializable

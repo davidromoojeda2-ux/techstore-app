@@ -6,11 +6,14 @@ import com.techstore.core.domain.device.DeviceAnswer
 import com.techstore.core.domain.device.DeviceRegistration
 import com.techstore.core.domain.device.DeviceRepository
 import com.techstore.core.network.auth.DeviceKeyException
+import com.techstore.core.network.auth.MissingDeviceKeyException
 import com.techstore.core.network.generated.apis.DevicesApi
 import com.techstore.core.network.generated.models.MyDevice
 import com.techstore.core.security.DeviceKey
 import com.techstore.core.security.EncryptedFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -29,8 +32,11 @@ internal class DeviceRegistrationRepository(
     override val model: String,
     private val now: () -> Instant,
 ) : DeviceRepository {
+    // Una respuesta atrasada no puede guardar ni borrar encima de otra
+    private val turn = Mutex()
+
     override suspend fun saved(): DeviceRegistration? =
-        withContext(Dispatchers.IO) {
+        inTurn {
             try {
                 file.read()?.let { json.decodeFromString<SavedDevice>(it.decodeToString()).toDomain() }
             } catch (_: SerializationException) {
@@ -38,20 +44,51 @@ internal class DeviceRegistrationRepository(
             }
         }
 
-    override suspend fun register(code: String) = ask { api.registerDevice(RegistrationRequest(code, model)) }
-
-    override suspend fun check() = ask(api::getMyDevice)
-
-    private suspend fun ask(call: suspend () -> Response<MyDevice>): DeviceAnswer =
-        withContext(Dispatchers.IO) {
+    override suspend fun register(code: String) =
+        inTurn {
+            val send: suspend () -> Response<MyDevice> = { api.registerDevice(RegistrationRequest(code, model)) }
             try {
-                val response = call()
-                response.body()?.let { save(it.toDomain()) } ?: failure(response)
+                ask(send)
+            } catch (_: DeviceKeyException) {
+                registerWithBadKey(send)
+            }
+        }
+
+    override suspend fun check() =
+        inTurn {
+            try {
+                ask(api::getMyDevice)
             } catch (_: DeviceKeyException) {
                 DeviceAnswer.Failed(code = null)
-            } catch (_: IOException) {
-                DeviceAnswer.Unreachable
-            } catch (_: SerializationException) {
+            }
+        }
+
+    private suspend fun <T> inTurn(block: suspend () -> T): T =
+        turn.withLock { withContext(Dispatchers.IO) { block() } }
+
+    private suspend fun ask(call: suspend () -> Response<MyDevice>): DeviceAnswer =
+        try {
+            val response = call()
+            response.body()?.let { save(it.toDomain()) } ?: failure(response)
+        } catch (e: DeviceKeyException) {
+            throw e
+        } catch (_: MissingDeviceKeyException) {
+            DeviceAnswer.Unknown
+        } catch (_: IOException) {
+            DeviceAnswer.Unreachable
+        } catch (_: SerializationException) {
+            DeviceAnswer.Failed(code = null)
+        }
+
+    /** Pudo ser una falla pasajera. Si se repite, la clave se dañó: sin otra, el equipo no podría registrarse nunca. */
+    private suspend fun registerWithBadKey(send: suspend () -> Response<MyDevice>): DeviceAnswer =
+        try {
+            ask(send)
+        } catch (_: DeviceKeyException) {
+            resetKey()
+            try {
+                ask(send)
+            } catch (_: DeviceKeyException) {
                 DeviceAnswer.Failed(code = null)
             }
         }
@@ -83,6 +120,10 @@ internal class DeviceRegistrationRepository(
     /** Con la clave vieja el servidor lo rechazaría siempre: para volver hace falta otra. */
     private fun forget() {
         file.delete()
+        resetKey()
+    }
+
+    private fun resetKey() {
         try {
             key.reset()
         } catch (_: GeneralSecurityException) {

@@ -5,16 +5,20 @@ import com.techstore.core.domain.device.DeviceRegistration
 import com.techstore.core.domain.device.DeviceStatus
 import com.techstore.core.domain.device.DeviceUse
 import com.techstore.core.network.auth.DeviceKeyException
+import com.techstore.core.network.auth.MissingDeviceKeyException
 import com.techstore.core.network.generated.apis.DevicesApi
 import com.techstore.core.network.generated.infrastructure.ApiClient
 import com.techstore.core.security.DeviceKey
 import com.techstore.core.security.EncryptedFile
 import com.techstore.core.security.SessionKey
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.SocketEffect
 import okhttp3.Headers.Companion.headersOf
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -29,8 +33,11 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.io.File
 import java.security.KeyPair
 import java.security.KeyStoreException
+import java.security.ProviderException
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 
 class DeviceRegistrationRepositoryTest {
     @TempDir
@@ -134,7 +141,7 @@ class DeviceRegistrationRepositoryTest {
     }
 
     @Test
-    fun `CU08_E8 si se corta antes de la respuesta, lo envía otra vez con la misma clave`() =
+    fun `CU08_E8 si se corta antes de la respuesta, lo envía otra vez sin cambiar de clave`() =
         runTest {
             server.enqueue(MockResponse.Builder().onRequestBody(SocketEffect.CloseSocket()).build())
             answers(200, PENDING)
@@ -182,6 +189,82 @@ class DeviceRegistrationRepositoryTest {
         }
 
     @Test
+    fun `sin clave, el equipo todavía no está registrado`() =
+        runTest {
+            val http = OkHttpClient.Builder().addInterceptor { throw MissingDeviceKeyException() }
+            assertEquals(DeviceAnswer.Unknown, devices(http).check())
+        }
+
+    @Test
+    fun `FR_011 si Android falla una vez al abrir, el registro sigue ahí`() =
+        runTest {
+            answers(201, PENDING)
+            devices().register("K7M492QX")
+            fileKey.busy = true
+            assertNull(devices().saved())
+            fileKey.busy = false
+            assertEquals(CAJA_3, devices().saved())
+        }
+
+    @Test
+    fun `una consulta atrasada no borra el registro nuevo`() =
+        runTest {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(401)
+                    .addHeader("Content-Type", "application/json")
+                    .body("""{"type":"about:blank","title":"x","status":401,"code":"DEVICE_REMOVED","traceId":"4b"}""")
+                    .headersDelay(300, TimeUnit.MILLISECONDS)
+                    .build(),
+            )
+            answers(201, PENDING)
+            val devices = devices()
+            val late = async { devices.check() }
+            yield()
+            assertEquals(DeviceAnswer.Registered(CAJA_3), devices.register("K7M492QX"))
+            assertEquals(DeviceAnswer.Removed, late.await())
+            assertEquals(CAJA_3, devices.saved())
+        }
+
+    @Test
+    fun `si la clave se dañó, al registrarse usa otra y no se queda sin salida`() =
+        runTest {
+            answers(201, PENDING)
+            val http = OkHttpClient.Builder().addInterceptor(failsUntilReset())
+            assertEquals(DeviceAnswer.Registered(CAJA_3), devices(http).register("K7M492QX"))
+            assertEquals(1, identity.resets)
+        }
+
+    @Test
+    fun `una falla pasajera de la clave no la cambia`() =
+        runTest {
+            answers(201, PENDING)
+            var fails = 1
+            val http =
+                OkHttpClient.Builder().addInterceptor {
+                    if (fails-- > 0) throw DeviceKeyException(KeyStoreException())
+                    it.proceed(it.request())
+                }
+            assertEquals(DeviceAnswer.Registered(CAJA_3), devices(http).register("K7M492QX"))
+            assertEquals(0, identity.resets)
+        }
+
+    @Test
+    fun `comprobar nunca cambia la clave, aunque falle`() =
+        runTest {
+            val http = OkHttpClient.Builder().addInterceptor(failsUntilReset())
+            assertEquals(DeviceAnswer.Failed(null), devices(http).check())
+            assertEquals(0, identity.resets)
+        }
+
+    private fun failsUntilReset() =
+        Interceptor {
+            if (identity.resets == 0) throw DeviceKeyException(KeyStoreException())
+            it.proceed(it.request())
+        }
+
+    @Test
     fun `si el equipo no puede guardar el registro, no dice que quedó`() =
         runTest {
             answers(201, PENDING)
@@ -224,6 +307,8 @@ class DeviceRegistrationRepositoryTest {
 
         override fun get(): KeyPair = error("La firma se prueba en :core:network")
 
+        override fun getOrCreate() = get()
+
         override fun reset() {
             if (stuck) throw KeyStoreException("no se pudo borrar")
             resets++
@@ -231,9 +316,10 @@ class DeviceRegistrationRepositoryTest {
     }
 
     private class MemoryKey : SessionKey {
+        var busy = false
         private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
 
-        override fun get() = key
+        override fun get(): SecretKey = if (busy) throw ProviderException("ocupado") else key
 
         override fun reset() = Unit
     }

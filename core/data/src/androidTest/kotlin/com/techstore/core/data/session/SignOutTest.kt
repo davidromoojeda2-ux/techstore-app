@@ -145,7 +145,7 @@ class SignOutTest {
         val devices = DeviceModule.devices(context, ApprovedDevice, key)
         try {
             val answer = runBlocking { devices.check() }
-            val public = key.get().public.encoded
+            val public = key.getOrCreate().public.encoded
             runBlocking {
                 sessions.forget()
                 sessions.signOut()
@@ -158,7 +158,7 @@ class SignOutTest {
                 public,
                 DeviceModule
                     .key()
-                    .get()
+                    .get()!!
                     .public.encoded,
             )
         } finally {
