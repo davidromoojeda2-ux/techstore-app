@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Sin publicar]
 
+### Agregado
+
+- Registro del equipo antes del ingreso (CU-08, historia 1, T037 a T043): se escribe el código de 8 letras y números o se lee su cuadro QR, la app muestra tres palabras para dictar al administrador y, al aprobarlo, deja iniciar sesión. Dice qué hacer si el código no sirve, si hay que esperar, si no hay internet o si lo rechazaron. Cada solicitud va firmada con una clave que nace en el equipo y no puede salir de él. Cerrar la sesión no quita el registro.
+
 ### Cambiado
 
 - Jerarquía de color en la app (dirección visual v2.8): Inicio con encabezado grafito unido a la barra de estado, cinta amarilla con rayas grafito cuando no hay conexión, dibujos de las filas en grafito sobre gris claro y dibujo de error en rojo entero. Listas para las próximas pantallas: fila elegida en amarillo, estado con su palabra, botón que cobra en verde y menú inferior con el módulo abierto en una píldora amarilla. No cambian los pasos, los permisos ni los textos.

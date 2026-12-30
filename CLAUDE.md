@@ -7,7 +7,7 @@ Este es el repositorio `techstore-app`, clonado dentro de la carpeta de la base 
 ## Estructura (módulos Gradle)
 ```text
 mobile/
-├── contrato/             copia de mobile-api.yaml y sync-api.yaml de la base; nunca se edita a mano
+├── contrato/             copia de los contratos y del ejemplo de la firma, de la base; nunca se edita a mano
 ├── app/                  arranque, navegación e inyección (Hilt)
 ├── core/
 │   ├── domain/           Kotlin puro: montos, IGV, reparto, garantías, validadores, casos de uso e interfaces de repositorio
@@ -16,9 +16,10 @@ mobile/
 │   ├── network/          cliente generado desde contrato/
 │   ├── database/         Room + SQLCipher
 │   ├── sync/             cola de operaciones, WorkManager, idempotencia y conflictos
-│   ├── security/         AppAuth, Android Keystore, PIN
+│   ├── security/         AppAuth, Android Keystore, clave del equipo, PIN
 │   └── voice/            reconocimiento y parser de comandos de voz
 ├── feature/
+│   ├── device/           registro del equipo antes del ingreso (CU-08)
 │   ├── session/          ingreso e Inicio (H1)
 │   └── pos/  inventory/  warranty/  forecast/  commissions/
 ├── build-logic/          plugins de convención y límites entre módulos
