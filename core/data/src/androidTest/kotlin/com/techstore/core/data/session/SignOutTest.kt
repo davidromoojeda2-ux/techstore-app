@@ -3,13 +3,19 @@ package com.techstore.core.data.session
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.techstore.core.data.device.DeviceModule
 import com.techstore.core.data.profile.ProfileServer
 import com.techstore.core.database.ProfileEntity
+import com.techstore.core.domain.device.DeviceAnswer
 import com.techstore.core.domain.session.RefreshMyProfile
 import com.techstore.core.domain.session.RefreshResult
 import com.techstore.core.domain.session.SessionState
 import com.techstore.core.domain.session.SignInResult
+import com.techstore.core.network.generated.apis.DevicesApi
 import com.techstore.core.network.generated.apis.MeApi
+import com.techstore.core.network.generated.models.DeviceRegistration
+import com.techstore.core.network.generated.models.DeviceUse
+import com.techstore.core.network.generated.models.MyDevice
 import com.techstore.core.network.generated.models.MyProfile
 import com.techstore.core.security.SessionTokens
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -32,6 +39,7 @@ import java.io.File
 import java.io.IOException
 import java.security.KeyStore
 import java.util.Base64
+import java.util.UUID
 
 /** Solo corre en un equipo: usa Android Keystore, SQLCipher y los archivos de verdad. */
 @RunWith(AndroidJUnit4::class)
@@ -129,6 +137,44 @@ class SignOutTest {
         assertEquals(SessionState.SignedIn, runBlocking { sessions.state.first() })
         assertNotNull(SessionModule.tokens(context).read())
         assertTrue(!SessionModule.clock(context).isOver())
+    }
+
+    @Test
+    fun cu08E17ElEquipoSigueRegistradoAlCerrarYAlVencer() {
+        val key = DeviceModule.key()
+        val devices = DeviceModule.devices(context, ApprovedDevice, key)
+        try {
+            val answer = runBlocking { devices.check() }
+            val public = key.get().public.encoded
+            runBlocking {
+                sessions.forget()
+                sessions.signOut()
+            }
+            assertNothingLeft()
+            // Como al abrir la app otra vez
+            val saved = runBlocking { DeviceModule.devices(context, ApprovedDevice, DeviceModule.key()).saved() }
+            assertEquals(answer, DeviceAnswer.Registered(saved!!))
+            assertArrayEquals(
+                public,
+                DeviceModule
+                    .key()
+                    .get()
+                    .public.encoded,
+            )
+        } finally {
+            key.reset()
+            File(context.noBackupFilesDir, "equipo").delete()
+        }
+    }
+
+    private object ApprovedDevice : DevicesApi {
+        private val device =
+            MyDevice(UUID.randomUUID(), "Caja 1", "Centro", DeviceUse.CAJA, MyDevice.Status.ACTIVE, words = null)
+
+        override suspend fun getMyDevice(): Response<MyDevice> = Response.success(device)
+
+        override suspend fun registerDevice(deviceRegistration: DeviceRegistration): Response<MyDevice> =
+            Response.success(device)
     }
 
     private companion object {
