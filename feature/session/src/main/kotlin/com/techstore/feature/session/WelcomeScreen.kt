@@ -1,24 +1,13 @@
 package com.techstore.feature.session
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import com.techstore.core.designsystem.component.StepScreen
 import com.techstore.core.designsystem.component.TechstoreButton
-import com.techstore.core.designsystem.theme.Spacing
 import com.techstore.core.designsystem.theme.TechstoreTheme
 
 /** Pantalla inicial (`app-acceso.html`): qué hacer o qué pasó arriba, y el botón al pie. */
@@ -29,38 +18,19 @@ internal fun WelcomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val texts = textsOf(state.notice)
-    Column(modifier.padding(Spacing.Xl)) {
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Md),
-        ) {
-            Text(
-                text = stringResource(R.string.session_brand),
-                modifier = Modifier.padding(bottom = Spacing.Xxl),
-                style = MaterialTheme.typography.titleMedium,
+    StepScreen(
+        heading = stringResource(texts.heading),
+        message = stringResource(texts.message),
+        modifier = modifier,
+        footer = {
+            TechstoreButton(
+                text = stringResource(if (state.opening) R.string.sign_in_opening else texts.action),
+                onClick = onSignIn,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !state.opening,
             )
-            Text(
-                text = stringResource(texts.heading),
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                        liveRegion = LiveRegionMode.Polite
-                    },
-                style = MaterialTheme.typography.displayMedium,
-            )
-            Text(
-                text = stringResource(texts.message),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-        TechstoreButton(
-            text = stringResource(if (state.opening) R.string.sign_in_opening else texts.action),
-            onClick = onSignIn,
-            modifier = Modifier.fillMaxWidth().padding(top = Spacing.Lg),
-            enabled = !state.opening,
-        )
-    }
+        },
+    )
 }
 
 private class WelcomeTexts(
