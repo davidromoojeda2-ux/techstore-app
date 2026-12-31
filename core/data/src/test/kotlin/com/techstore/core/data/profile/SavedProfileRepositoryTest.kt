@@ -7,11 +7,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.techstore.core.data.FakeTokens
 import com.techstore.core.database.LocalDatabase
 import com.techstore.core.database.TechstoreDatabase
+import com.techstore.core.domain.session.AssignedProfile
 import com.techstore.core.domain.session.Branch
 import com.techstore.core.domain.session.MyProfile
 import com.techstore.core.domain.session.RefreshResult
 import com.techstore.core.domain.session.SavedProfile
 import com.techstore.core.network.generated.apis.MeApi
+import com.techstore.core.network.generated.apis.MyAccountApi
 import com.techstore.core.network.generated.infrastructure.ApiClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -49,13 +51,15 @@ class SavedProfileRepositoryTest {
             ).build()
     private var now = MORNING
     private var response = MockResponse(503)
+    private var account = MockResponse(503)
     private var beforeAnswer: () -> Unit = {}
 
     @Before
     fun start() {
         server.dispatcher =
             object : Dispatcher() {
-                override fun dispatch(request: RecordedRequest) = response.also { beforeAnswer() }
+                override fun dispatch(request: RecordedRequest) =
+                    if (request.url.encodedPath == "/mobile/me/account") account else response.also { beforeAnswer() }
             }
         server.start()
     }
@@ -67,8 +71,9 @@ class SavedProfileRepositoryTest {
     }
 
     private fun repository(open: () -> TechstoreDatabase = { database }): SavedProfileRepository {
-        val api = ApiClient(server.url("/").toString(), OkHttpClient.Builder()).createService(MeApi::class.java)
-        return SavedProfileRepository(ProfileServer(api), tokens, LocalDatabase({ open() }, {})) { now }
+        val api = ApiClient(server.url("/").toString(), OkHttpClient.Builder())
+        val profiles = ProfileServer(api.createService(MeApi::class.java), api.createService(MyAccountApi::class.java))
+        return SavedProfileRepository(profiles, tokens, LocalDatabase({ open() }, {})) { now }
     }
 
     private fun answer(
@@ -93,6 +98,50 @@ class SavedProfileRepositoryTest {
             assertEquals(RefreshResult.Unreachable, reopened.refresh())
             val branches = listOf(Branch("${ID}1", "Miraflores"), Branch("${ID}2", "San Isidro"))
             assertEquals(SavedProfile(MyProfile("Ana Torres", branches), MORNING), reopened.saved.first())
+        }
+
+    private fun access(profiles: String) {
+        val body = """{"displayName":"Diego Ramos","profiles":$profiles}"""
+        account = MockResponse(200, headersOf("Content-Type", "application/json"), body)
+    }
+
+    private suspend fun savedProfiles() =
+        repository()
+            .saved
+            .first()
+            ?.profile
+            ?.profiles
+
+    @Test
+    fun `CU08_E42 sin internet ve los mismos perfiles, y si no llegan quedan los guardados`() =
+        runTest {
+            answer("Diego Ramos", "Centro")
+            repository().refresh()
+            assertNull("Todavía no llegaron", savedProfiles())
+
+            access("""[{"name":"Cajero","allBranches":false,"branches":["Centro"]}]""")
+            repository().refresh()
+            val cashier = listOf(AssignedProfile("Cajero", allBranches = false, branches = listOf("Centro")))
+            assertEquals(cashier, savedProfiles())
+
+            account = MockResponse(500)
+            repository().refresh()
+            assertEquals(cashier, savedProfiles())
+
+            access("[]")
+            repository().refresh()
+            assertEquals("Ya no tiene ninguno", emptyList<AssignedProfile>(), savedProfiles())
+        }
+
+    @Test
+    fun `R29 los perfiles se borran con los datos de la persona anterior`() =
+        runTest {
+            answer("Diego Ramos", "Centro")
+            access("""[{"name":"Cajero","allBranches":true,"branches":[]}]""")
+            repository().refresh()
+            tokens.enter("luis")
+            repository().saved.first()
+            assertNull(database.profiles().accessOf("ana"))
         }
 
     @Test

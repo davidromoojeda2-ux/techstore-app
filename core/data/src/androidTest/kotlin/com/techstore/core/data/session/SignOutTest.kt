@@ -13,9 +13,12 @@ import com.techstore.core.domain.session.SessionState
 import com.techstore.core.domain.session.SignInResult
 import com.techstore.core.network.generated.apis.DevicesApi
 import com.techstore.core.network.generated.apis.MeApi
+import com.techstore.core.network.generated.apis.MyAccountApi
+import com.techstore.core.network.generated.models.AccountChanges
 import com.techstore.core.network.generated.models.DeviceRegistration
 import com.techstore.core.network.generated.models.DeviceUse
 import com.techstore.core.network.generated.models.MyDevice
+import com.techstore.core.network.generated.models.MyMobileAccount
 import com.techstore.core.network.generated.models.MyProfile
 import com.techstore.core.security.SessionTokens
 import kotlinx.coroutines.CoroutineScope
@@ -112,7 +115,7 @@ class SignOutTest {
                 override suspend fun getMyMobileProfile(): Response<MyProfile> =
                     Response.error(403, denied.toResponseBody("application/json".toMediaType()))
             }
-        val profiles = SessionModule.profiles(ProfileServer(api), tokens, database)
+        val profiles = SessionModule.profiles(ProfileServer(api, NoAccount), tokens, database)
         assertEquals(RefreshResult.NoAccess, runBlocking { RefreshMyProfile(profiles, sessions)() })
         assertNothingLeft()
     }
@@ -125,7 +128,7 @@ class SignOutTest {
             object : MeApi {
                 override suspend fun getMyMobileProfile(): Response<MyProfile> = throw IOException("sin conexión")
             }
-        val profiles = SessionModule.profiles(ProfileServer(api), tokens, database)
+        val profiles = SessionModule.profiles(ProfileServer(api, NoAccount), tokens, database)
         runBlocking {
             assertNull(profiles.saved.first())
             assertTrue(database.use { it().observe("ana") }.first().isEmpty())
@@ -165,6 +168,13 @@ class SignOutTest {
             key.reset()
             File(context.noBackupFilesDir, "equipo").delete()
         }
+    }
+
+    private object NoAccount : MyAccountApi {
+        override suspend fun getMyMobileAccount(): Response<MyMobileAccount> = throw IOException("sin conexión")
+
+        override suspend fun settleMyMobileAccountChanges(): Response<AccountChanges> =
+            throw IOException("sin conexión")
     }
 
     private object ApprovedDevice : DevicesApi {

@@ -12,6 +12,9 @@ abstract class ProfileDao {
     @Query("SELECT * FROM profile LEFT JOIN branch ON 1 = 1 WHERE sub = :sub ORDER BY branch.rowid")
     abstract fun observe(sub: String): Flow<Map<ProfileEntity, List<BranchEntity>>>
 
+    @Query("SELECT access FROM profile WHERE sub = :sub")
+    abstract suspend fun accessOf(sub: String): String?
+
     @Transaction
     open suspend fun replace(
         profile: ProfileEntity,

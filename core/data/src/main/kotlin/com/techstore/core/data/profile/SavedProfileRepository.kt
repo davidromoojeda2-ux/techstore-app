@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.Instant
-import com.techstore.core.network.generated.models.MyProfile as ProfileDto
 
 /**
  * El perfil, siempre desde la base del equipo. Cada fila guarda de quién es (`sub`): solo la ve esa persona.
@@ -55,7 +54,7 @@ internal class SavedProfileRepository(
             val sub = tokens.read()?.subject
             when (val fetched = server.fetch()) {
                 is Fetched.Profile -> {
-                    if (sub != null && store(sub, fetched.value)) {
+                    if (sub != null && store(sub, fetched)) {
                         RefreshResult.Updated
                     } else {
                         RefreshResult.Failed(code = null)
@@ -77,7 +76,7 @@ internal class SavedProfileRepository(
     /** False si el equipo no pudo guardar, por ejemplo por falta de espacio, o si [sub] ya no tiene la sesión. */
     private suspend fun store(
         sub: String,
-        profile: ProfileDto,
+        profile: Fetched.Profile,
     ): Boolean =
         try {
             database.use { profiles -> isSignedIn(sub).also { if (it) profiles().save(sub, profile) } }
@@ -89,16 +88,26 @@ internal class SavedProfileRepository(
 
     private suspend fun ProfileDao.save(
         sub: String,
-        profile: ProfileDto,
+        fetched: Fetched.Profile,
     ) = replace(
-        ProfileEntity(sub, profile.userId.toString(), profile.displayName, now().toEpochMilli()),
-        profile.branches.map { BranchEntity(it.id.toString(), it.name) },
+        ProfileEntity(
+            sub = sub,
+            userId = fetched.value.userId.toString(),
+            displayName = fetched.value.displayName,
+            updatedAt = now().toEpochMilli(),
+            access = fetched.account?.toSaved() ?: accessOf(sub),
+        ),
+        fetched.value.branches.map { BranchEntity(it.id.toString(), it.name) },
     )
 
     private fun read(rows: Map<ProfileEntity, List<BranchEntity>>): SavedProfile? =
         rows.entries.firstOrNull()?.let { (profile, branches) ->
             SavedProfile(
-                MyProfile(profile.displayName, branches.map { Branch(it.id, it.name) }),
+                MyProfile(
+                    displayName = profile.displayName,
+                    branches = branches.map { Branch(it.id, it.name) },
+                    profiles = assignedProfiles(profile.access),
+                ),
                 Instant.ofEpochMilli(profile.updatedAt),
             )
         }
