@@ -106,6 +106,10 @@ object TechstoreColors {
     val Header = Tone(container = Grafito, content = Papel)
     val PrimaryPressed = GrafitoProfundo
 
+    /** El aviso de algo ya hecho y su marca. */
+    val Done = Tone(container = GrafitoProfundo, content = Papel)
+    internal val DoneMark = Etiqueta
+
     /** Lo que falta de una espera, y las marcas de sus minutos. */
     internal val TimeTrack = Anulada
     internal val TimeMark = TintaSuave
