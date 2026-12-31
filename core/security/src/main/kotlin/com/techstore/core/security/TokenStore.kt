@@ -19,6 +19,8 @@ data class SessionTokens(
     /** Dice a Keycloak qué sesión cerrar. */
     val idToken: String? = null,
     val endSessionEndpoint: String? = null,
+    /** Cliente de Keycloak que los pidió: solo él puede renovarlos. Null en las sesiones guardadas antes. */
+    val clientId: String? = null,
 ) {
     /** `sub` de Keycloak: de quién es la sesión. No se verifica aquí; de eso se encarga el servidor. */
     val subject: String?

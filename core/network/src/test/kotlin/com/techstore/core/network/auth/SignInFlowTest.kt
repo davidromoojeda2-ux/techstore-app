@@ -2,7 +2,6 @@ package com.techstore.core.network.auth
 
 import android.content.Context
 import android.content.Intent
-import android.os.Looper
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -11,12 +10,7 @@ import com.techstore.core.domain.session.SignInResult
 import com.techstore.core.security.SessionClock
 import com.techstore.core.security.SessionClockStore
 import com.techstore.core.security.SessionKey
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import net.openid.appauth.AuthorizationException
@@ -34,17 +28,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.time.Duration
 import java.time.Instant
-import java.util.Base64
-import java.util.concurrent.TimeUnit
 import javax.crypto.spec.SecretKeySpec
 
 @RunWith(AndroidJUnit4::class)
 class SignInFlowTest {
     private val server = MockWebServer()
+    private val keycloak = FakeKeycloak(server)
     private val store = MemoryTokenStore()
     private var online = true
     private val marks = File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "marcas")
@@ -52,8 +44,7 @@ class SignInFlowTest {
         SessionClock(SessionClockStore(marks, PlainKey)) { DeviceTime(Instant.EPOCH, Duration.ZERO, 1) }
 
     private val flow by lazy {
-        val issuer = server.url("/realms/techstore").toString()
-        val identity = IdentityService(ApplicationProvider.getApplicationContext(), issuer, OkHttpClient())
+        val identity = IdentityService(ApplicationProvider.getApplicationContext(), keycloak.issuer, OkHttpClient())
         SignInFlow(identity, store, clock) { online }
     }
 
@@ -66,24 +57,12 @@ class SignInFlowTest {
         clock.end()
     }
 
-    private fun configuration() {
-        val base = server.url("/realms/techstore").toString()
-        server.enqueue(
-            MockResponse(
-                body =
-                    """{"issuer":"$base","authorization_endpoint":"$base/auth","token_endpoint":"$base/token",
-                    "end_session_endpoint":"$base/logout","jwks_uri":"$base/certs","response_types_supported":["code"],
-                    "subject_types_supported":["public"],"id_token_signing_alg_values_supported":["RS256"]}""",
-            ),
-        )
-    }
-
     private fun intentOf(error: AuthorizationException) = AuthorizationException.fromTemplate(error, null).toIntent()
 
     @Test
     fun `H1_E7 primero cierra la sesión anterior del navegador`() =
         runTest {
-            configuration()
+            keycloak.configuration()
             val url = (flow.begin() as SignInStep.ClosePrevious).request.toUri()
 
             assertEquals("/realms/techstore/.well-known/openid-configuration", server.takeRequest().url.encodedPath)
@@ -96,7 +75,7 @@ class SignInFlowTest {
     @Test
     fun `H1_E7 después pide siempre la contraseña, con PKCE`() =
         runTest {
-            configuration()
+            keycloak.configuration()
             val closing = (flow.begin() as SignInStep.ClosePrevious).request
             val closed =
                 EndSessionResponse
@@ -148,19 +127,10 @@ class SignInFlowTest {
             assertNull(store.read())
         }
 
-    /** AppAuth entrega su respuesta en el hilo principal, que aquí es el de la prueba. */
-    private fun finish(data: Intent): SignInResult {
-        val result = CoroutineScope(Dispatchers.IO).async { flow.afterAuthorizing(data) }
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-        while (!result.isCompleted && System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(5)
-        }
-        return runBlocking { withTimeout(1) { result.await() } }
-    }
+    private fun finish(data: Intent) = onAnotherThread { flow.afterAuthorizing(data) }
 
     private suspend fun authorized(): Intent {
-        configuration()
+        keycloak.configuration()
         val closing = (flow.begin() as SignInStep.ClosePrevious).request
         val request =
             AuthorizationRequest
@@ -174,29 +144,11 @@ class SignInFlowTest {
             .toIntent()
     }
 
-    private fun tokensFor(audience: String): String {
-        val now = System.currentTimeMillis() / 1_000
-        val issuer = server.url("/realms/techstore")
-        val claims =
-            """{"iss":"$issuer","sub":"ana","aud":"$audience","iat":$now,"exp":${now + 300},"nonce":"nonce"}"""
-        return listOf("""{"alg":"RS256"}""", claims, "firma")
-            .joinToString(".") { Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray()) }
-    }
-
-    private fun answer(idToken: String) =
-        server.enqueue(
-            MockResponse(
-                body =
-                    """{"access_token":"acceso","refresh_token":"renovacion","token_type":"Bearer",
-                    "expires_in":300,"id_token":"$idToken"}""",
-            ),
-        )
-
     @Test
     fun `H1_E17 al ingresar empiezan las 12 horas y queda lo necesario para cerrar la sesión`() =
         runTest {
             val data = authorized()
-            val idToken = tokensFor("techstore-app").also(::answer)
+            val idToken = keycloak.idToken("techstore-app").also { keycloak.tokens(it) }
             assertTrue(clock.isOver())
 
             assertEquals(SignInResult.SignedIn, finish(data))
@@ -204,13 +156,14 @@ class SignInFlowTest {
             assertFalse(clock.isOver())
             assertEquals(idToken, store.read()?.idToken)
             assertEquals(server.url("/realms/techstore/logout").toString(), store.read()?.endSessionEndpoint)
+            assertEquals("techstore-app", store.read()?.clientId)
         }
 
     @Test
     fun `un ingreso que no se completa no empieza una sesión`() =
         runTest {
             val data = authorized()
-            answer(tokensFor("otro"))
+            keycloak.tokens(keycloak.idToken("otro"))
             assertEquals(SignInResult.Failed, finish(data))
             assertTrue(clock.isOver())
             assertNull(store.read())

@@ -29,31 +29,34 @@ internal sealed interface SignInStep {
     ) : SignInStep
 }
 
-/**
- * Pasos del ingreso: cerrar la sesión anterior del navegador, pedir la contraseña y guardar la sesión.
- *
- * No guarda nada entre pasos. Android puede cerrar la app mientras la persona escribe su contraseña.
- */
+/** Una visita a la página de ingreso. No guarda nada entre pasos: Android puede cerrar la app a la mitad. */
+internal interface BrowserFlow {
+    suspend fun begin(): SignInStep
+
+    suspend fun afterAuthorizing(data: Intent?): SignInResult
+}
+
+/** Pasos del ingreso: cerrar la sesión anterior del navegador, pedir la contraseña y guardar la sesión. */
 internal class SignInFlow(
     private val identity: IdentityService,
     private val store: TokenStore,
     private val clock: SessionClock,
     private val isOnline: () -> Boolean,
-) {
-    suspend fun begin(): SignInStep =
+) : BrowserFlow {
+    override suspend fun begin(): SignInStep =
         try {
             SignInStep.ClosePrevious(identity.closePrevious(identity.configuration()))
         } catch (_: IOException) {
-            SignInStep.Finish(if (isOnline()) SignInResult.Unavailable else SignInResult.NoConnection)
+            SignInStep.Finish(noAnswer(isOnline))
         }
 
     fun afterClosing(data: Intent?): SignInStep {
-        val response = data?.let(EndSessionResponse::fromIntent) ?: return SignInStep.Finish(failure(data))
+        val response = data?.let(EndSessionResponse::fromIntent) ?: return SignInStep.Finish(failureOf(data, isOnline))
         return SignInStep.Authorize(identity.authorize(response.request.configuration))
     }
 
-    suspend fun afterAuthorizing(data: Intent?): SignInResult {
-        val response = data?.let(AuthorizationResponse::fromIntent) ?: return failure(data)
+    override suspend fun afterAuthorizing(data: Intent?): SignInResult {
+        val response = data?.let(AuthorizationResponse::fromIntent) ?: return failureOf(data, isOnline)
         return try {
             val tokens = identity.exchange(response)
             withContext(Dispatchers.IO) {
@@ -63,20 +66,29 @@ internal class SignInFlow(
             }
             SignInResult.SignedIn
         } catch (e: AuthorizationException) {
-            resultOf(e)
+            resultOf(e, isOnline)
         } catch (_: IOException) {
             // El equipo no pudo guardar la sesión
             SignInResult.Failed
         }
     }
-
-    private fun failure(data: Intent?): SignInResult =
-        if (data == null) SignInResult.Cancelled else resultOf(AuthorizationException.fromIntent(data))
-
-    private fun resultOf(error: AuthorizationException?): SignInResult =
-        when (error) {
-            GeneralErrors.USER_CANCELED_AUTH_FLOW -> SignInResult.Cancelled
-            GeneralErrors.NETWORK_ERROR -> if (isOnline()) SignInResult.Unavailable else SignInResult.NoConnection
-            else -> SignInResult.Failed
-        }
 }
+
+/** Por qué la página volvió sin un código, o no volvió. */
+internal fun failureOf(
+    data: Intent?,
+    isOnline: () -> Boolean,
+): SignInResult =
+    if (data == null) SignInResult.Cancelled else resultOf(AuthorizationException.fromIntent(data), isOnline)
+
+internal fun resultOf(
+    error: AuthorizationException?,
+    isOnline: () -> Boolean,
+): SignInResult =
+    when (error) {
+        GeneralErrors.USER_CANCELED_AUTH_FLOW -> SignInResult.Cancelled
+        GeneralErrors.NETWORK_ERROR -> noAnswer(isOnline)
+        else -> SignInResult.Failed
+    }
+
+internal fun noAnswer(isOnline: () -> Boolean) = if (isOnline()) SignInResult.Unavailable else SignInResult.NoConnection

@@ -7,12 +7,14 @@ import com.techstore.core.data.profile.ProfileServer
 import com.techstore.core.data.profile.SavedProfileRepository
 import com.techstore.core.database.LocalDatabase
 import com.techstore.core.database.TechstoreDatabase
+import com.techstore.core.domain.session.ChangeMyPassword
 import com.techstore.core.domain.session.DeviceTime
 import com.techstore.core.domain.session.ProfileRepository
 import com.techstore.core.domain.session.RefreshMyProfile
 import com.techstore.core.domain.session.SessionRepository
 import com.techstore.core.network.auth.BrowserSignIn
 import com.techstore.core.network.auth.RemoteSignOut
+import com.techstore.core.network.generated.apis.MyAccountApi
 import com.techstore.core.security.DatabaseKeyStore
 import com.techstore.core.security.EncryptedTokenStore
 import com.techstore.core.security.KeystoreKey
@@ -93,6 +95,13 @@ internal object SessionModule {
         tokens: TokenStore,
         database: LocalDatabase,
     ): ProfileRepository = SavedProfileRepository(server, tokens, database, Instant::now)
+
+    @Provides
+    fun changeMyPassword(
+        api: MyAccountApi,
+        browser: BrowserSignIn,
+        sessions: SessionRepository,
+    ) = ChangeMyPassword(OwnAccountRepository(api, browser::changePassword), sessions)
 
     @Provides
     fun refreshMyProfile(

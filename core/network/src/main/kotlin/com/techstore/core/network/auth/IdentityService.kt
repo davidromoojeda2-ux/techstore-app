@@ -30,6 +30,9 @@ import kotlin.coroutines.resumeWithException
 
 /** Cliente público de la app en Keycloak (`infra/keycloak` en la base). */
 internal const val CLIENT_ID = "techstore-app"
+
+/** Cliente con el que la app cambia la contraseña: así la página sabe qué decir (specs/009, R17). */
+internal const val ACCOUNT_CLIENT_ID = "techstore-app-account"
 private val REDIRECT = "com.techstore.app:/oauth2redirect".toUri()
 
 /** Ingreso con Keycloak en el navegador del sistema: la app nunca ve la contraseña (ADR-004). */
@@ -75,6 +78,14 @@ internal class IdentityService(
             .setPrompt(AuthorizationRequest.Prompt.LOGIN)
             .build()
 
+    /** Pide la contraseña actual y la nueva. Sin `prompt`: si la sesión del navegador sigue abierta, es la misma. */
+    fun changePassword(configuration: AuthorizationServiceConfiguration): AuthorizationRequest =
+        AuthorizationRequest
+            .Builder(configuration, ACCOUNT_CLIENT_ID, ResponseTypeValues.CODE, REDIRECT)
+            .setScope("openid")
+            .setAdditionalParameters(mapOf("kc_action" to "UPDATE_PASSWORD"))
+            .build()
+
     /** Cambia el código del ingreso por los tokens. Lanza [AuthorizationException] si no puede. */
     suspend fun exchange(response: AuthorizationResponse): SessionTokens {
         val service = AuthorizationService(context, appAuth())
@@ -96,6 +107,7 @@ internal class IdentityService(
                 endSessionEndpoint =
                     response.request.configuration.endSessionEndpoint
                         ?.toString(),
+                clientId = response.request.clientId,
             )
         } finally {
             service.dispose()

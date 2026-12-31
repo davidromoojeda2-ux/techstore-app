@@ -42,7 +42,7 @@ internal class AccessTokens(
             FormBody
                 .Builder()
                 .add("grant_type", "refresh_token")
-                .add("client_id", CLIENT_ID)
+                .add("client_id", tokens.clientId ?: CLIENT_ID)
                 .add("refresh_token", tokens.refreshToken)
                 .build()
         val request =
@@ -52,20 +52,24 @@ internal class AccessTokens(
                 .post(form)
                 .build()
         val renewed = http.newCall(request).execute().use { read(it, tokens) }
-        // Si alguien cerró la sesión durante la llamada, no se vuelve a guardar
-        if (!store.replace(tokens, renewed)) throw SignedOutException()
-        return renewed.accessToken
+        if (!store.replace(tokens, renewed)) return newerThan(tokens)
+        return renewed?.accessToken ?: throw SignedOutException()
     }
 
+    /**
+     * Durante la llamada la persona cambió su contraseña y la app ya tiene otros tokens suyos (CU-08, R17).
+     * Si en cambio cerró la sesión, no se vuelve a guardar.
+     */
+    private fun newerThan(tokens: SessionTokens): String =
+        store.read()?.takeIf { it.subject == tokens.subject }?.accessToken ?: throw SignedOutException()
+
+    /** Null si el servicio de ingreso ya no acepta la sesión. */
     private fun read(
         response: Response,
         previous: SessionTokens,
-    ): SessionTokens {
+    ): SessionTokens? {
         val body = response.body.string()
-        if (response.code == BAD_REQUEST && parse<Rejection>(body).error == "invalid_grant") {
-            store.replace(previous, null)
-            throw SignedOutException()
-        }
+        if (response.code == BAD_REQUEST && parse<Rejection>(body).error == "invalid_grant") return null
         if (!response.isSuccessful) throw IOException("La renovación respondió ${response.code}")
         val renewal = parse<Renewal>(body)
         return previous.copy(

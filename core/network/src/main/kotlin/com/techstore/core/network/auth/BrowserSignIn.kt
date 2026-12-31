@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Abre el ingreso y espera su resultado. */
+/** Abre la página de ingreso, para entrar o para cambiar la contraseña, y espera el resultado. */
 @Singleton
 class BrowserSignIn
     @Inject
@@ -20,10 +20,18 @@ class BrowserSignIn
         private val waiting = ConcurrentHashMap<Int, CompletableDeferred<SignInResult>>()
         private val attempts = AtomicInteger()
 
-        suspend fun start(): SignInResult {
+        suspend fun start() = open(password = false)
+
+        suspend fun changePassword() = open(password = true)
+
+        private suspend fun open(password: Boolean): SignInResult {
             val attempt = attempts.incrementAndGet()
             val result = CompletableDeferred<SignInResult>().also { waiting[attempt] = it }
-            val screen = Intent(context, SignInActivity::class.java).putExtra(ATTEMPT, attempt)
+            val screen =
+                Intent(
+                    context,
+                    SignInActivity::class.java,
+                ).putExtra(ATTEMPT, attempt).putExtra(PASSWORD, password)
             context.startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return result.await()
         }
@@ -36,7 +44,10 @@ class BrowserSignIn
             waiting.remove(screen.getIntExtra(ATTEMPT, 0))?.complete(result)
         }
 
-        private companion object {
-            const val ATTEMPT = "intento"
+        internal companion object {
+            private const val ATTEMPT = "intento"
+            private const val PASSWORD = "contrasena"
+
+            fun changesPassword(screen: Intent) = screen.getBooleanExtra(PASSWORD, false)
         }
     }

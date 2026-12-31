@@ -15,16 +15,20 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class SignInActivity : ComponentActivity() {
     @Inject
-    internal lateinit var flow: SignInFlow
+    internal lateinit var entry: SignInFlow
+
+    @Inject
+    internal lateinit var passwordChange: AccountChangeFlow
 
     @Inject
     internal lateinit var signIn: BrowserSignIn
 
+    private val flow: BrowserFlow get() = if (BrowserSignIn.changesPassword(intent)) passwordChange else entry
     private val browser by lazy { AuthorizationService(this) }
     private var inBrowser = false
 
     private val closing =
-        registerForActivityResult(StartActivityForResult()) { follow(flow.afterClosing(it.data)) }
+        registerForActivityResult(StartActivityForResult()) { follow(entry.afterClosing(it.data)) }
 
     private val authorizing =
         registerForActivityResult(StartActivityForResult()) {

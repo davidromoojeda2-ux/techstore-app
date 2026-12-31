@@ -42,4 +42,17 @@ class BrowserSignInTest {
             signIn.finish(secondScreen, SignInResult.SignedIn)
             assertEquals(SignInResult.SignedIn, second.await())
         }
+
+    @Test
+    fun `la pantalla sabe si se abrió para entrar o para cambiar la contraseña`() =
+        runTest {
+            for (password in listOf(false, true)) {
+                val visit = async { if (password) signIn.changePassword() else signIn.start() }
+                runCurrent()
+                val screen = opened()
+                assertEquals(password, BrowserSignIn.changesPassword(screen))
+                signIn.finish(screen, SignInResult.Cancelled)
+                visit.await()
+            }
+        }
 }
