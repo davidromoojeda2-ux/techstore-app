@@ -1,13 +1,15 @@
 openapi: 3.1.0
 info:
   title: TechStore, API de la app
-  version: 0.2.0
+  version: 0.3.0
   description: Operaciones de la app con token de Keycloak (ADR-004). Las de este equipo van firmadas y sin token (CU-08, device-signature.md).
 servers:
   - url: /
 tags:
   - name: Me
     description: Datos propios
+  - name: MyAccount
+    description: Cuenta propia; ninguna operación recibe una persona (CU-08-E43)
   - name: Devices
     description: Este equipo
 paths:
@@ -23,6 +25,34 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/NoAccess' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /mobile/me/account:
+    get:
+      operationId: getMyMobileAccount
+      tags: [MyAccount]
+      summary: Nombre y perfiles con sus sucursales (CU-08, FR-019, FR-025, E42).
+      x-permission: self:view
+      security: [{ mobileToken: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/MyMobileAccount' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/NoAccess' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /mobile/me/account-changes/settle:
+    post:
+      operationId: settleMyMobileAccountChanges
+      tags: [MyAccount]
+      summary: Aplica el cambio de contraseña hecho en el navegador del teléfono (CU-08, FR-023, E35, E42).
+      description: >
+        Con el token que la app recibió al volver. Devuelve los cambios de los últimos 10 minutos. Si queda algo por terminar en
+        Keycloak, 503 y nunca una lista vacía. Repetirla no cambia nada.
+      x-permission: self:edit
+      security: [{ mobileToken: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/AccountChanges' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/NoAccess' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   /mobile/devices:
     post:
       operationId: registerDevice
@@ -94,6 +124,40 @@ components:
                 userId: 01940000-0000-7000-8000-000000000003
                 displayName: Rocío Salinas
                 branches: []
+    MyMobileAccount:
+      description: Mi cuenta.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MyMobileAccount' }
+          examples:
+            account-diego:
+              value:
+                displayName: Diego Quispe
+                profiles: [{ name: Cajero, allBranches: false, branches: [Centro] }]
+    AccountChanges:
+      description: Lo que cambió, del más antiguo al más nuevo.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AccountChanges' }
+          examples:
+            password-changed: { value: { changes: [PASSWORD_CHANGED] } }
+    ProviderUnavailable:
+      description: code=IDENTITY_PROVIDER_UNAVAILABLE. El servicio de ingreso no responde; se puede reintentar.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            identity-provider-unavailable:
+              value:
+                type: 'about:blank'
+                title: El servicio de ingreso no responde
+                status: 503
+                code: IDENTITY_PROVIDER_UNAVAILABLE
+                traceId: '4bf92f3577b34da6a3ce929d0e0e4736'
     Unauthenticated:
       description: code=UNAUTHENTICATED (sin token válido).
       content:
@@ -237,6 +301,34 @@ components:
           type: array
           description: Solo sucursales activas, ordenadas por nombre. Puede venir vacía.
           items: { $ref: '#/components/schemas/BranchRef' }
+    MyMobileAccount:
+      type: object
+      additionalProperties: false
+      required: [displayName, profiles]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 120 }
+        profiles:
+          type: array
+          description: Los suyos que están activos, por nombre.
+          items: { $ref: '#/components/schemas/MyAccountProfile' }
+    MyAccountProfile:
+      type: object
+      additionalProperties: false
+      required: [name, allBranches, branches]
+      properties:
+        name: { type: string, example: Vendedor }
+        allBranches: { type: boolean }
+        branches: { type: array, items: { type: string }, description: Nombres de sus sucursales; vacío con allBranches }
+    AccountChanges:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes: { type: array, items: { $ref: '#/components/schemas/AccountChange' } }
+    AccountChange:
+      type: string
+      description: PHONE_DISCARDED es un celular conectado sin permiso, que se borró.
+      enum: [PASSWORD_CHANGED, PHONE_CONNECTED, PHONE_CHANGED, PHONE_DISCARDED]
     BranchRef:
       type: object
       additionalProperties: false
