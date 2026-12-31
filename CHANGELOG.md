@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ### Agregado
 
 - Registro del equipo antes del ingreso (CU-08, historia 1, T037 a T043): se escribe el código de 8 letras y números o se lee su cuadro QR, la app muestra tres palabras para dictar al administrador y, al aprobarlo, deja iniciar sesión. Dice qué hacer si el código no sirve, si hay que esperar, si no hay internet o si lo rechazaron. Cada solicitud va firmada con una clave que nace en el equipo y no puede salir de él. Cerrar la sesión no quita el registro.
+- Mi cuenta en la app (CU-08, historia 5, T114 a T116): la persona ve su nombre, sus perfiles y sus sucursales, también sin internet, y cambia su contraseña en la página de ingreso sin tener que entrar otra vez. Sus demás sesiones se cierran. Si en el navegador hay otra persona, no cambia nada y dice qué hacer. El PIN y la huella llegan con el ingreso por PIN.
 
 ### Cambiado
 

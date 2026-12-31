@@ -23,10 +23,12 @@ import kotlinx.coroutines.flow.first
 /**
  * Entrada de la feature: ingreso o Inicio, según la sesión de este equipo.
  *
+ * @param account Mi cuenta, que es de otra feature: recibe cómo volver a Inicio y cómo cerrar la sesión.
  * @param open abre el ingreso sin otro toque: ya tocaron «Iniciar sesión» en la pantalla anterior.
  */
 @Composable
 fun SessionRoute(
+    account: @Composable (onBack: () -> Unit, onSignOut: () -> Unit) -> Unit,
     viewModel: SessionViewModel = viewModel(),
     open: Boolean = false,
 ) {
@@ -44,7 +46,15 @@ fun SessionRoute(
             viewModel.signIn()
         }
     }
-    SessionScreen(state, HomeActions(viewModel::retry, viewModel::signOut), onSignIn = viewModel::signIn)
+    var inAccount by rememberSaveable { mutableStateOf(false) }
+    // La próxima persona que entre empieza en Inicio
+    if (state is SessionUiState.Welcome) LaunchedEffect(Unit) { inAccount = false }
+    if (inAccount && state is SessionUiState.Home) {
+        account({ inAccount = false }, viewModel::signOut)
+    } else {
+        val home = HomeActions(viewModel::retry, onAccount = { inAccount = true }, viewModel::signOut)
+        SessionScreen(state, home, onSignIn = viewModel::signIn)
+    }
 }
 
 @Composable

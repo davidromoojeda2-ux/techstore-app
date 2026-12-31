@@ -25,6 +25,7 @@ include(
     ":core:domain",
     ":core:network",
     ":core:security",
+    ":feature:account",
     ":feature:device",
     ":feature:session",
     ":tools:detekt-rules",

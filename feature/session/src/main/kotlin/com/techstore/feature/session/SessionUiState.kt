@@ -60,5 +60,6 @@ sealed interface Problem {
 /** Lo que la persona puede hacer en Inicio. */
 internal class HomeActions(
     val onRetry: () -> Unit,
+    val onAccount: () -> Unit,
     val onSignOut: () -> Unit,
 )
