@@ -28,6 +28,7 @@ enum class SessionState {
 }
 
 enum class SignInResult {
+    /** Ingresó. Al cambiar la contraseña, terminó y falta que el servidor diga si cambió. */
     SignedIn,
 
     /** La persona cerró la página de ingreso (H1-E8). */
@@ -39,4 +40,7 @@ enum class SignInResult {
     /** Hay conexión, pero el servicio de ingreso no responde. */
     Unavailable,
     Failed,
+
+    /** Solo al cambiar la contraseña: en el navegador estaba la cuenta de otra persona. */
+    OtherPerson,
 }

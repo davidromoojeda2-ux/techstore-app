@@ -181,8 +181,12 @@ class SessionViewModel
         private fun noticeOf(result: SignInResult): Notice? =
             when (result) {
                 SignInResult.NoConnection -> Notice.NoConnection
+
                 SignInResult.Unavailable -> Notice.Unavailable
-                SignInResult.Failed -> Notice.Failed
+
+                // Solo pasa al cambiar la contraseña: al ingresar, quien entra es la persona de la sesión
+                SignInResult.Failed, SignInResult.OtherPerson -> Notice.Failed
+
                 SignInResult.SignedIn, SignInResult.Cancelled -> null
             }
 

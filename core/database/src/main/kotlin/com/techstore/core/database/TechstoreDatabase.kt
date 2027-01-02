@@ -2,6 +2,7 @@ package com.techstore.core.database
 
 import android.content.Context
 import android.database.SQLException
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -10,7 +11,12 @@ import net.zetetic.database.sqlcipher.SQLiteNotADatabaseException
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 /** Base local cifrada con SQLCipher (docs/02 §4). */
-@Database(entities = [ProfileEntity::class, BranchEntity::class], version = 1)
+@Database(
+    entities = [ProfileEntity::class, BranchEntity::class],
+    version = 2,
+    // Lo guardado sigue ahí al actualizar la app
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class TechstoreDatabase : RoomDatabase() {
     abstract fun profiles(): ProfileDao
 

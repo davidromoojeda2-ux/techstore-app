@@ -1,5 +1,7 @@
 package com.techstore.feature.session
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,8 +14,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.techstore.core.designsystem.component.TechstoreButton
 import com.techstore.core.designsystem.theme.TechstoreTheme
 import com.techstore.core.domain.session.MyProfile
+import com.techstore.core.domain.session.SavedProfile
+import com.techstore.core.domain.session.SessionState
 import com.techstore.core.domain.session.SignInResult
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -36,11 +41,18 @@ class SessionScreensTest {
             TechstoreTheme {
                 SessionScreen(
                     state,
-                    HomeActions(onRetry = { retries++ }, onSignOut = { signOuts++ }),
+                    HomeActions(onRetry = { retries++ }, onAccount = {}, onSignOut = { signOuts++ }),
                     onSignIn = { signIns++ },
                 )
             }
         }
+
+    private val account: @Composable (() -> Unit, () -> Unit) -> Unit = { onBack, onSignOut ->
+        Column {
+            TechstoreButton("Volver", onBack)
+            TechstoreButton("Salir", onSignOut)
+        }
+    }
 
     private fun home(content: HomeContent) = show(SessionUiState.Home(content))
 
@@ -59,7 +71,7 @@ class SessionScreensTest {
         val server = FakeServer().apply { signInResult = CompletableDeferred(SignInResult.Cancelled) }
         val viewModel = server.viewModel()
         val app = StateRestorationTester(compose)
-        app.setContent { TechstoreTheme { SessionRoute(viewModel, open = true) } }
+        app.setContent { TechstoreTheme { SessionRoute(account, viewModel, open = true) } }
         text("Inicia sesión").assertIsDisplayed()
         assertEquals(1, server.signIns)
         // Al girar el equipo no se abre otra vez
@@ -72,7 +84,7 @@ class SessionScreensTest {
     fun `sin venir del equipo aprobado espera a que lo toquen`() {
         val server = FakeServer()
         val viewModel = server.viewModel()
-        compose.setContent { TechstoreTheme { SessionRoute(viewModel) } }
+        compose.setContent { TechstoreTheme { SessionRoute(account, viewModel) } }
         text("Inicia sesión").assertIsDisplayed()
         assertEquals(0, server.signIns)
     }
@@ -119,6 +131,25 @@ class SessionScreensTest {
         home(HomeContent.Ready(ANA))
         text("Cerrar sesión").performClick()
         assertEquals(1, signOuts)
+    }
+
+    @Test
+    fun `CU08_E42 desde Inicio abre Mi cuenta, vuelve y puede cerrar la sesión`() {
+        val server = FakeServer(SessionState.SignedIn, SavedProfile(ANA, MORNING))
+        val viewModel = server.viewModel()
+        val app = StateRestorationTester(compose)
+        app.setContent { TechstoreTheme { SessionRoute(account, viewModel) } }
+        text("Mi cuenta").performClick()
+        text("Hola, Ana Torres").assertDoesNotExist()
+        app.emulateSavedInstanceStateRestore()
+        text("Volver").performClick()
+        text("Hola, Ana Torres").assertIsDisplayed()
+
+        text("Mi cuenta").performClick()
+        text("Salir").performClick()
+        text("Iniciar sesión").performClick()
+        // La próxima persona empieza en Inicio, no en la cuenta de quien salió
+        text("Hola, Ana Torres").assertIsDisplayed()
     }
 
     @Test

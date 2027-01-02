@@ -1,5 +1,7 @@
 package com.techstore.feature.session
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
@@ -42,12 +44,14 @@ internal fun HomeScreen(
         modifier = modifier,
         banner = { if (stale != null) StaleBanner(stale) },
         footer = {
-            TechstoreButton(
-                text = stringResource(R.string.sign_out_action),
-                onClick = actions.onSignOut,
-                modifier = Modifier.fillMaxWidth().padding(Spacing.Xl),
-                variant = ButtonVariant.Secondary,
-            )
+            Column(Modifier.padding(Spacing.Xl), Arrangement.spacedBy(Spacing.Md)) {
+                listOf(
+                    R.string.account_action to actions.onAccount,
+                    R.string.sign_out_action to actions.onSignOut,
+                ).forEach { (text, onClick) ->
+                    TechstoreButton(stringResource(text), onClick, Modifier.fillMaxWidth(), ButtonVariant.Secondary)
+                }
+            }
         },
     ) {
         if (stale != null) StaleAction(stale, actions.onRetry)
@@ -108,5 +112,5 @@ private fun Branches(branches: List<Branch>) {
 private fun HomeScreenPreview() {
     val profile = MyProfile("Ana Torres", listOf(Branch("1", "Miraflores"), Branch("2", "San Isidro")))
     val stale = Stale(Instant.parse("2027-01-20T15:16:00Z"), Problem.Offline)
-    TechstoreTheme { HomeScreen(HomeContent.Ready(profile, stale), HomeActions({}, {})) }
+    TechstoreTheme { HomeScreen(HomeContent.Ready(profile, stale), HomeActions({}, {}, {})) }
 }

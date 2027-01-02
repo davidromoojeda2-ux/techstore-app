@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los mismos textos que la web cuando la situación es la misma -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
+    <string name="account_heading">Mi cuenta</string>
+    <string name="account_device">%1$s, %2$s</string>
+    <string name="person_with_profile">%1$s, %2$s</string>
+    <string name="profile_in">%1$s en %2$s</string>
+    <string name="profile_everywhere">%1$s en todas las sucursales</string>
+
+    <string name="change_password">Cambiar contraseña</string>
+    <string name="changing_password">Espera un momento</string>
+    <string name="needs_internet">Necesitas internet</string>
+    <string name="password_saved">Contraseña guardada.</string>
+    <string name="other_person">En el navegador está la cuenta de otra persona. Ciérrala ahí y vuelve a intentarlo.</string>
+    <string name="no_connection">No hay internet. Conéctate y vuelve a intentarlo.</string>
+    <string name="unavailable">El servicio de ingreso no responde. Espera un momento y vuelve a intentarlo.</string>
+    <string name="failed">No se cambió la contraseña. Vuelve a intentarlo.</string>
+    <string name="unconfirmed">Falta terminar el cambio. Espera un momento y toca Reintentar.</string>
+
+    <string name="retry_action">Reintentar</string>
+    <string name="sign_out_action">Cerrar sesión</string>
+</resources>

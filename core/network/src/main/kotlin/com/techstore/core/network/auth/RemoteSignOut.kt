@@ -22,7 +22,7 @@ class RemoteSignOut
             val form =
                 FormBody
                     .Builder()
-                    .add("client_id", CLIENT_ID)
+                    .add("client_id", tokens.clientId ?: CLIENT_ID)
                     .add("id_token_hint", idToken)
                     .build()
             val request =

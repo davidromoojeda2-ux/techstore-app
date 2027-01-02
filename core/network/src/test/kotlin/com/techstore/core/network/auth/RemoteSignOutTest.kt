@@ -34,6 +34,17 @@ class RemoteSignOutTest {
         }
 
     @Test
+    fun `tras cambiar la contraseña la cierra el cliente que pidió esos tokens`() =
+        runTest {
+            server.enqueue(MockResponse(200))
+            signOut(tokens().copy(clientId = "techstore-app-account"))
+            assertEquals(
+                "client_id=techstore-app-account&id_token_hint=identidad",
+                server.takeRequest().body?.utf8(),
+            )
+        }
+
+    @Test
     fun `H1_E15 sin conexión no falla`() =
         runTest {
             val gone = tokens()

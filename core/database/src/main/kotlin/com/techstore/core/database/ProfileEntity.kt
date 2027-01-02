@@ -12,6 +12,8 @@ data class ProfileEntity(
     val displayName: String,
     /** Cuándo los envió el servidor, en milisegundos UTC. */
     val updatedAt: Long,
+    /** Sus perfiles y dónde valen, como los guarda `:core:data`. Null hasta que el servidor los envíe. */
+    val access: String? = null,
 )
 
 /** Sucursal de quien ingresó. */

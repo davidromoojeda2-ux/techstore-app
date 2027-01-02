@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.io.IOException
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -113,6 +115,31 @@ class SessionInterceptorTest {
         val failure = assertThrows(IOException::class.java) { call() }
         assertFalse(failure is SignedOutException)
         assertEquals("renovacion-0", store.read()?.refreshToken)
+    }
+
+    @Test
+    fun `CU08_E35 los tokens del cambio de contraseña los renueva su cliente`() {
+        signedIn(expiresAt = NOW)
+        store.save(store.read()!!.copy(clientId = "techstore-app-account"))
+        assertEquals(200, call())
+        val renewal = server.takeRequest().body!!.utf8()
+        assertEquals("grant_type=refresh_token&client_id=techstore-app-account&refresh_token=renovacion-0", renewal)
+        assertEquals("techstore-app-account", store.read()?.clientId)
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [200, 400])
+    fun `CU08_E35 si cambió su contraseña mientras se renovaba, sigue con los tokens nuevos`(status: Int) {
+        signedIn(expiresAt = NOW)
+        renewalStatus = status
+        if (status == 400) renewalBody = """{"error":"invalid_grant"}"""
+        val changed = store.read()!!.copy(accessToken = "del-cambio", expiresAtMillis = NOW + HOUR)
+        store.beforeReplace = {
+            store.save(changed)
+            accepted = changed.accessToken
+        }
+        assertEquals(200, call())
+        assertEquals(changed, store.read())
     }
 
     @Test

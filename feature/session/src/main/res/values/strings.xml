@@ -23,6 +23,7 @@
     <string name="sign_in_again_action">Volver a entrar</string>
     <string name="other_account_action">Entrar con otra cuenta</string>
 
+    <string name="account_action">Mi cuenta</string>
     <string name="home_title">Inicio</string>
     <string name="home_greeting">Hola, %1$s</string>
     <string name="home_loading">Cargando tus datos</string>
